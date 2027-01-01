@@ -8,6 +8,7 @@ import {
   ClaudeCodeModel,
   TRANSCRIPT_RESULT_LIMIT,
   effortFor,
+  toStreamParts,
   thinkingOf,
   toClaudeInput,
   toWorkInput,
@@ -853,5 +854,156 @@ describe('Claude Code’s own / commands', () => {
       false,
     )
     expect(input.system).toContain('[fetch_page’s result: Docs.]')
+  })
+})
+
+describe('its subagents, folded under their hand-off (Agents that hand off work, step 1)', () => {
+  const assistant = (parent: string | null, content: unknown[], model?: string) =>
+    ({
+      type: 'assistant',
+      parent_tool_use_id: parent,
+      message: { content, ...(model && { model }) },
+    }) as unknown as SDKMessage
+  const result = (parent: string | null, id: string, content: string, said?: unknown, isError = false) =>
+    ({
+      type: 'user',
+      parent_tool_use_id: parent,
+      message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: id, content, is_error: isError }] },
+      ...(said !== undefined && { tool_use_result: said }),
+    }) as unknown as SDKMessage
+  const system = (subtype: string, more: object) =>
+    ({ type: 'system', subtype, session_id: 's', uuid: 'u', ...more }) as unknown as SDKMessage
+  const handOff = assistant(null, [
+    { type: 'tool_use', id: 'a', name: 'Agent', input: { description: 'Look around', prompt: 'Find the tests.' } },
+  ])
+  const usage = (total_tokens: number, tool_uses: number, duration_ms: number) => ({
+    total_tokens,
+    tool_uses,
+    duration_ms,
+  })
+
+  async function run(messages: SDKMessage[], stopping?: Set<string>) {
+    const changes: [string, object][] = []
+    const parts = []
+    for await (const part of toStreamParts(
+      (async function* () {
+        yield* messages
+        yield* reply(['Done.']).slice(1)
+      })(),
+      {
+        folder: '/dev/app',
+        onSubagent: (id, change) => void changes.push([id, change]),
+        ...(stopping && { stopping }),
+      },
+    ))
+      parts.push(part)
+    return { changes, parts }
+  }
+
+  it('follows one in the background: started, its model, its progress, then how it ended', async () => {
+    const { changes, parts } = await run(
+      [
+        handOff,
+        result(null, 'a', 'Async agent launched.', {
+          status: 'async_launched',
+          agentId: 'x',
+          resolvedModel: 'claude-haiku-4-5',
+        }),
+        system('task_started', {
+          task_id: 't1',
+          tool_use_id: 'a',
+          task_type: 'local_agent',
+          description: 'Look around',
+        }),
+        assistant(
+          'a',
+          [{ type: 'tool_use', id: 'r', name: 'Read', input: { file_path: '/dev/app/a.ts' } }],
+          'claude-haiku-4-5',
+        ),
+        system('task_progress', {
+          task_id: 't1',
+          tool_use_id: 'a',
+          description: 'x',
+          summary: 'Reading a.ts',
+          usage: usage(900, 1, 4000),
+        }),
+        result('a', 'r', 'contents'),
+        system('task_notification', {
+          task_id: 't1',
+          tool_use_id: 'a',
+          status: 'completed',
+          output_file: '',
+          summary: '',
+          usage: usage(1500, 2, 9000),
+        }),
+      ],
+      new Set(),
+    )
+    expect(changes).toEqual([
+      ['a', { background: true, model: 'claude-haiku-4-5' }],
+      ['a', { state: 'running', startedAt: expect.any(Number), stoppable: true }],
+      ['a', { progress: 'Reading a.ts', tokens: 900, tools: 1, ms: 4000 }],
+      ['a', { state: 'completed', tokens: 1500, tools: 2, ms: 9000 }],
+    ])
+    const read = parts.find((p) => p.type === 'tool-call' && p.toolCallId === 'r')
+    expect((read as { providerMetadata?: Record<string, unknown> }).providerMetadata).toEqual({
+      harness: { summary: 'Read a.ts', parent: 'a' },
+    })
+  })
+
+  it('takes a foreground one’s answer, model and counts from its result, and its model before that', async () => {
+    const { changes } = await run([
+      handOff,
+      system('task_started', { task_id: 't1', tool_use_id: 'a', task_type: 'local_agent', description: 'x' }),
+      assistant('a', [{ type: 'tool_use', id: 'r', name: 'Read', input: {} }], 'claude-sonnet-5-5'),
+      result('a', 'r', 'contents'),
+      result(null, 'a', 'They’re in test/.\nagentId: x (usage …)', {
+        status: 'completed',
+        content: [{ type: 'text', text: 'They’re in test/.' }],
+        resolvedModel: 'claude-sonnet-5-5',
+        totalTokens: 4200,
+        totalToolUseCount: 3,
+        totalDurationMs: 12000,
+      }),
+    ])
+    expect(changes.slice(1)).toEqual([
+      ['a', { model: 'claude-sonnet-5-5' }],
+      [
+        'a',
+        {
+          state: 'completed',
+          model: 'claude-sonnet-5-5',
+          tokens: 4200,
+          tools: 3,
+          ms: 12000,
+          answer: 'They’re in test/.',
+        },
+      ],
+    ])
+    expect(changes[0]![1]).not.toHaveProperty('stoppable')
+  })
+
+  it('reads the error a stopped one’s call ends with as stopped, and one refused before it started as nothing', async () => {
+    const stopped = await run(
+      [
+        handOff,
+        system('task_started', { task_id: 't1', tool_use_id: 'a', task_type: 'local_agent', description: 'x' }),
+        result(null, 'a', 'Interrupted', undefined, true),
+        system('task_notification', { task_id: 't1', status: 'stopped', output_file: '', summary: '' }),
+      ],
+      new Set(['a']),
+    )
+    expect(stopped.changes.slice(1).map(([, c]) => c)).toEqual([{ state: 'stopped' }, { state: 'stopped' }])
+    const refused = await run([handOff, result(null, 'a', 'Run it in the foreground.', undefined, true)])
+    expect(refused.changes).toEqual([])
+  })
+
+  it('goes by what a task’s update says when it ended', async () => {
+    const { changes } = await run([
+      handOff,
+      system('task_started', { task_id: 't1', tool_use_id: 'a', task_type: 'local_agent', description: 'x' }),
+      system('task_updated', { task_id: 't1', patch: { status: 'killed' } }),
+    ])
+    expect(changes.at(-1)).toEqual(['a', { state: 'stopped' }])
   })
 })

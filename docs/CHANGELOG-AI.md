@@ -4,6 +4,29 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2027-01-01: Claude Code's subagents, from its task messages
+
+Folding Claude Code's subagents under their call (Agent SDK 0.3.354, Claude Code 2.1.352) leans on
+parts of the SDK pockagent hadn't read:
+
+- **Task messages, by the call.** `task_started`, `task_progress`, `task_notification` and
+  `task_updated` name the Agent call they belong to (`tool_use_id`, or the task's ID from
+  `task_started`). A subagent runs in the background by default, so its call's result only says it
+  launched (`status: 'async_launched'` in `tool_use_result`), and these are the only word on how
+  it's getting on.
+- **`tool_use_result`** on a user message is the tool's own output before Claude Code writes it out
+  for the model. For the Agent tool (`AgentOutput` in `sdk-tools.d.ts`): the answer without the
+  trailer the model gets, `resolvedModel`, `totalTokens`, `totalToolUseCount`, `totalDurationMs`.
+- **`agentProgressSummaries: true`** (`workOptions`): a one-line summary of what each subagent is
+  doing, on `task_progress`, from a fork of the subagent every ~30 s while its conversation changes.
+  It's on now; if `CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC` turns out to stop it, the row falls
+  back to the subagent's latest call.
+- **`Query.stopTask(taskId)`** stops one subagent, and a `task_notification` with `stopped` follows;
+  the turn goes on. pockagent keeps each Agent call's task from `task_started`.
+- **Still to check against a real run** in the harness check: the order of a stopped subagent's
+  error result and its notification, whether progress summaries arrive with nonessential traffic
+  off, and whether the foreground result's usage is the whole run's.
+
 ## 2027-01-01: `systemPrompt.snapshot: false` for Claude Code chats
 
 The first system prompt kept (below) is deliberate, and the Agent SDK documents a way out (0.3.354,

@@ -935,6 +935,42 @@ export interface ToolPart {
    * model so the next request starts the same as this reply's did (the prompt cache).
    */
   caller?: unknown
+  /**
+   * The hand-off it ran under, by that call's ID: a call Claude Code's subagent made (its
+   * `parent_tool_use_id`), which shows folded under the call that started the subagent.
+   */
+  parent?: string
+  /** On a hand-off (Claude Code's Agent call): how its subagent is getting on, or got on. */
+  subagent?: SubagentRun
+}
+
+/**
+ * A subagent a hand-off started (Claude Code's Agent tool): a fresh agent loop with a context of
+ * its own, which knows only its brief and answers with one message.
+ */
+export interface SubagentRun {
+  /** Its model as Claude Code names it: `claude-sonnet-5-5`. */
+  model?: string
+  state?: 'running' | 'completed' | 'failed' | 'stopped'
+  /** When it started, for the time while it runs. */
+  startedAt?: number
+  /** How long it ran, once it ended, or so far at its latest progress. */
+  ms?: number
+  /** Tokens it used, as Claude Code counted them. */
+  tokens?: number
+  /** Tool calls it made. */
+  tools?: number
+  /** What it's doing, in a line its model writes every half minute or so (`agentProgressSummaries`). */
+  progress?: string
+  /**
+   * It runs in the background (Claude Code's default): the call's own result only says it started,
+   * and the subagent carries on after it, with the reply held open for it (#648).
+   */
+  background?: true
+  /** Its answer, without what Claude Code adds to the call's result for the model (its ID, usage). */
+  answer?: string
+  /** Claude Code said which task it is, so Stop can reach it (`Query.stopTask`). */
+  stoppable?: true
 }
 
 /**

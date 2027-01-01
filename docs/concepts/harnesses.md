@@ -192,9 +192,15 @@ edits them, runs commands and searches, in a loop of its own, as in your termina
   above it). A folder you haven't trusted there gets your own settings only, and pockagent sends its
   `CLAUDE.md` itself (`core/ai/harness/trust.ts`). Run `claude` in a folder once and say yes to use
   its settings here.
-- **Its subagents show too.** A call to its Task tool hands work to a subagent, whose messages say
-  which call they belong to (`parent_tool_use_id`). Their text is the subagent's own, but their tool
-  calls run in your folder like any other, so each is a row and asks the same way.
+- **Its subagents fold under their call.** A call to its Agent tool (Task before) hands work to a
+  subagent: a fresh agent loop with a context of its own, which knows only its brief and answers
+  with one message. Its messages say which call they belong to (`parent_tool_use_id`). Their text is
+  the subagent's own, but their tool calls run in your folder like any other, so each is a row, asks
+  the same way, and folds under the call that started it. Claude Code runs a subagent in the
+  background unless told not to: the call comes back at once, and how the subagent is getting on
+  comes in task messages instead (`task_started`, `task_progress` with a line on what it's doing,
+  `task_notification` when it ends). Stop for one subagent is `Query.stopTask`; the reply carries
+  on.
 - **A session instead of a transcript.** Plain chat sends the whole chat every run. Working, Claude
   Code keeps a session (it's in its `/resume` list), and the next message carries it on, sending
   only what you typed: Claude Code still has every file it read and every command's output. An edit

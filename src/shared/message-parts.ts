@@ -112,7 +112,18 @@ export class PartsBuilder {
  * for 12s" (12.13). While the reply streams, such a thought says it's thinking.
  */
 export function partsToSave(parts: MessagePart[]): MessagePart[] {
-  return parts.filter((p) => p.type !== 'reasoning' || p.text || (p.ms ?? 0) >= 1000)
+  return parts.filter((p) => p.type !== 'reasoning' || p.text || (p.ms ?? 0) >= 1000).map(endSubagent)
+}
+
+/**
+ * A hand-off saved with the reply: a subagent still running when the reply ended was stopped with
+ * it, and nothing can stop it after.
+ */
+function endSubagent(part: MessagePart): MessagePart {
+  if (part.type !== 'tool' || !part.subagent) return part
+  const subagent = { ...part.subagent }
+  delete subagent.stoppable
+  return { ...part, subagent: subagent.state === 'running' ? { ...subagent, state: 'stopped' } : subagent }
 }
 
 /**

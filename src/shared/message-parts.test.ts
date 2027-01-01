@@ -51,6 +51,22 @@ describe('PartsBuilder and applyPartUpdate', () => {
 })
 
 describe('partsToSave', () => {
+  it('saves a subagent still running as stopped, with nothing left to stop', () => {
+    const handOff = (subagent: object): MessagePart => ({
+      type: 'tool',
+      toolCallId: 'a',
+      toolName: 'Agent',
+      input: {},
+      state: 'done',
+      harness: true,
+      subagent,
+    })
+    expect(partsToSave([handOff({ state: 'running', stoppable: true, tokens: 5 })])).toEqual([
+      handOff({ state: 'stopped', tokens: 5 }),
+    ])
+    expect(partsToSave([handOff({ state: 'completed' })])).toEqual([handOff({ state: 'completed' })])
+  })
+
   it('drops a thought that never said anything, and keeps the rest in order', () => {
     expect(
       partsToSave([

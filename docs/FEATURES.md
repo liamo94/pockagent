@@ -1186,9 +1186,10 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   web-only prompt and gives Claude Code WebSearch and WebFetch, and a chat with earlier turns.
 - **Claude Code's calls waiting their turn** (from 9.12). A call behind another's card shows as queued,
   not running.
-- **Claude Code's subagents in the reply** (from 9.12; shown since Review 3 of Phase 9). A Task's own
-  calls are rows of their own; fold them under it, with its model, time, cost, a progress line
-  and Stop for that one.
+- **Claude Code's subagents in the reply** (shipped, from 9.12). A subagent's calls fold under the
+  hand-off that started it, whose row says its model and time, with a line on what it's doing and
+  Stop for that one while it runs; opened, its brief, its calls, its tokens and its answer. Tokens,
+  not cost: Claude Code says no subagent's cost.
 - **Codex's subagents in the reply** (from the orchestrator review). Codex's own subagents show
   only as their tool calls, and end with the reply's turn: show each under the call that started
   it, and keep the reply open while one runs.

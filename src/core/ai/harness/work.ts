@@ -2,7 +2,7 @@ import { realpathSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import type { LanguageModelV4 } from '@ai-sdk/provider'
-import type { WorktreeSetup } from '@shared/types'
+import type { SubagentRun, WorktreeSetup } from '@shared/types'
 import type { Tool } from '../tools/tool'
 import { USE_WORKTREE_TOOL } from '@shared/chat-tools'
 
@@ -103,6 +103,10 @@ export interface HarnessWork {
    * for the chat's Waiting. Null once a turn starts again.
    */
   onWaiting?(commands: BackgroundCommand[] | null): void
+  /** How a subagent one of its hand-offs started is getting on, by the hand-off's call ID. */
+  onSubagent?(toolCallId: string, change: Partial<SubagentRun>): void
+  /** Stops one subagent by its hand-off's call ID, while the run lasts; null once it's over. */
+  onStopper?(stop: ((toolCallId: string) => Promise<boolean>) | null): void
 }
 
 /** A command, or a subagent, a harness left running in the background. */
@@ -449,6 +453,8 @@ export interface HarnessCallMetadata {
   search?: true
   /** On a result: what it has printed so far, still running. */
   printing?: true
+  /** A subagent's call: the hand-off it ran under, by that call's ID (`ToolPart.parent`). */
+  parent?: string
 }
 
 /**

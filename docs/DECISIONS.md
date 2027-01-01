@@ -3955,6 +3955,56 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             theirs, so a model can look at the work it handed off without reading each chat.
           - **Codex too:** it has the chat tools through `harness/our-server.ts`, so it gets the new
             field with nothing more.
+        - **Claude Code's subagents folded under their call** (1 January 2027, step 1 of Agents that
+          hand off work; `shared/hand-offs.ts`, `toStreamParts` in `harness/claude-code/model.ts`,
+          `HandOffCall` in `MessageParts.tsx`). Its Agent tool (Task before) starts a subagent: a
+          fresh agent loop with a context of its own that knows only its brief. Its calls showed as
+          rows beside the call, as if the main agent made them. Now each says which hand-off it ran
+          under (`ToolPart.parent`, from `parent_tool_use_id`) and folds under it. The hand-off's
+          row says its model and time, with a line on what it's doing and Stop while it runs;
+          opened, its brief, its calls, its tokens and tool calls, and its answer.
+          - **Mostly in the background.** Claude Code runs a subagent there unless its call says not
+            to, so the call comes back at once saying it started, and the subagent carries on with
+            the reply held open for it (#648). So how a subagent is getting on comes from Claude
+            Code's task messages, by the hand-off's call (`task_started`, `task_progress`,
+            `task_notification`, `task_updated`), not from the call's state: a background hand-off
+            is done while its subagent still runs (plan review). One in the foreground ends with its
+            call, whose result (`tool_use_result`) has its answer without what Claude Code adds for
+            the model, its model and its counts. A call you said no to, or one refused before it
+            started (in the background beside a secret), never started a subagent and shows as the
+            call it is.
+          - **Outside the AI SDK's stream.** The stream has no part for "a call's subagent moved
+            on", so the harness says it through `HarnessWork.onSubagent`, and the runner merges it
+            into the hand-off's row (`ToolPart.subagent`). It can come before the row, so the runner
+            keeps it until the row comes. A subagent's call Claude Code asked about before its row
+            came (the card makes the row) gets its hand-off when the row does (plan review).
+          - **Tokens, not cost.** The roadmap asked for its cost. Claude Code says no subagent's
+            cost, only the reply's, at API prices, which already includes it. Its foreground result
+            has a usage, but that may be its last request's rather than the whole run's (the plan
+            review couldn't rule it out), so a price times it could be far off. Tokens and tool
+            calls as Claude Code counts them go in the row's tooltip and inside, as its terminal
+            shows them.
+          - **Progress lines** (`agentProgressSummaries`): every half minute or so while its
+            conversation changes, Claude Code forks the subagent on its own model, from its prompt
+            cache, for a line on what it's doing. On your plan's usage, not money, and the only word
+            from a background subagent while it works. Before the first, the line is its latest
+            call.
+          - **Stop** (`Query.stopTask`, through `chats.stopSubagent`) stops that subagent only: the
+            reply carries on, and its model hears it stopped. It's offered once Claude Code has
+            named the task. Its call may come back with an error before Claude Code says it stopped,
+            so a hand-off Stop was pressed on reads as stopped either way. A reply that ends with a
+            subagent still running saves it as stopped (`partsToSave`).
+          - **What folds:** a subagent's calls, nested ones under theirs, and its to-do list, which
+            no longer stands in for the reply's. Not a card waiting for you while it runs, or a chip
+            (a chat started, a picture made). "Used 4 tools in 2 steps" counts the reply's own
+            calls, a hand-off as one, and "didn't run" counts a subagent by how it ended. A call
+            whose hand-off isn't in the reply (replies saved before) stays where it was.
+          - **Fixed on the way:** a row opened inside another, or inside "Used 4 tools", turned its
+            chevron with the outer one (the variant matched any open fold above it), and "Used 4
+            tools" shared its open state with its first row, so opening one opened both.
+          - **Not yet:** Codex's subagents (step 4), and checking all of this against a real Claude
+            Code run in the harness check; the app was checked with replies made to look like one,
+            the stream with Claude Code's messages as its SDK types them.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

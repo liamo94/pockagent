@@ -218,6 +218,11 @@ export class ChatService {
     return this.runner.steer(chatId, text)
   }
 
+  /** Stops one subagent of the running reply, by its hand-off's call ID. False when there's none. */
+  stopSubagent(chatId: string, toolCallId: string): Promise<boolean> {
+    return this.runner.stopSubagent(chatId, toolCallId)
+  }
+
   /** Answers a running reply's sign-in card (9.7): sign in now, or go on without the server. */
   answerSignIn(chatId: string, serverId: string, signIn: boolean): void {
     this.runner.answerSignIn(chatId, serverId, signIn)

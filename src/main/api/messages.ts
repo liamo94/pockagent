@@ -28,6 +28,7 @@ export const messagesApi = ({ chats, store, eventKit }: AppContext): ApiGroups['
   stop: async (chatId) => chats.stop(chatId),
   regenerate: (chatId, messageId, model, fromStart) => chats.regenerate(chatId, messageId, model, !!fromStart),
   steer: async (chatId, text) => chats.steer(chatId, text),
+  stopSubagent: async (chatId, toolCallId) => chats.stopSubagent(chatId, toolCallId),
   keepGoing: async (chatId, yes) => chats.keepGoing(chatId, yes),
   // You pressed the card's button, so it doesn't ask again (9.22).
   act: async (chatId, messageId) => {
