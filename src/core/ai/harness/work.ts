@@ -30,8 +30,13 @@ export interface HarnessWork {
   env?: Record<string, string>
   /** Its session to carry on (it remembers what it read and ran), or null to start one. */
   sessionId: string | null
-  /** The session it ran in, once it says, to carry on next time. */
-  onSession(sessionId: string): void
+  /** What that session started with in its system prompt beyond the chat's instructions (toWorkInput). */
+  preface?: string
+  /**
+   * The session it ran in, once it says, to carry on next time, with what a session it started
+   * began with beyond the chat's instructions (`preface`), to keep with it.
+   */
+  onSession(sessionId: string, preface?: string): void
   /**
    * A tool call that needs your yes (an edit, a command, a page): asks you on its card in the reply.
    * `signal` ends the wait, as no.

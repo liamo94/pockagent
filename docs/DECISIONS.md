@@ -2995,11 +2995,16 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       reads.
   - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
     (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
-    it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP
-    servers are Claude Code's for that folder as pockagent's answers have them (9.24), passed in
-    with `strictMcpConfig`; the folder's `.mcp.json` card asks first. The folder's own settings only
-    once you've trusted it in Claude Code's terminal (Review 3, below); until then `user` only, with
-    its CLAUDE.md sent by pockagent.
+    it, rendered fresh for every reply (`snapshot: false`) so a changed system prompt, persona or
+    memory reaches a chat already under way. What a session started with there beyond the chat's
+    instructions (the chat before a `/command` that started it, the note on a transcript) is kept
+    with the session (`HarnessSession.preface`) and goes again after them on each run that carries
+    it on, as Claude Code's own record of the prompt used to keep it. The project's agent files
+    aren't added by pockagent then (Claude Code reads them). Its MCP servers are Claude Code's for
+    that folder as pockagent's answers have them (9.24), passed in with `strictMcpConfig`; the
+    folder's `.mcp.json` card asks first. The folder's own settings only once you've trusted it in
+    Claude Code's terminal (Review 3, below); until then `user` only, with its CLAUDE.md sent by
+    pockagent.
   - **Its session carries on:** each chat keeps Claude Code's session and the reply it got to
     (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.
     An edit, a Retry, a reply from another model in between, or another folder starts a new one from
@@ -3849,8 +3854,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - **The model is told** (`WORK_NOTE`): end its turn rather than wait or check on it, and
             never leave a server or watcher running, as the reply can't finish until it ends.
             Monitor, ScheduleWakeup and the like stay off (`OUTLIVES_REPLY`). A chat started before
-            this keeps the old note, which said to run them in the foreground: Claude Code sends a
-            session the system prompt it first had (ROADMAP, Ongoing: working in a folder).
+            this gets the new note from its next reply, as the system prompt goes fresh each run
+            (`snapshot: false`, below).
           - **Only at work in a project, and never beside a secret.** A Claude Code chat with no
             project has no running task to add to (`HarnessWork`), so its reply still ends with its
             turn and stops what it left running. So does a reply holding a secret: a command left

@@ -4,6 +4,29 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2027-01-01: `systemPrompt.snapshot: false` for Claude Code chats
+
+The first system prompt kept (below) is deliberate, and the Agent SDK documents a way out (0.3.354,
+`Options.systemPrompt`): `snapshot`, on by default, records the prompt at a session's first request
+and sends that record until compaction, to keep the prompt cache and, with thinking, the model's
+earlier reasoning. `snapshot: false` renders it fresh on every request. pockagent sets it for chats
+at work (`workOptions`, `harness/claude-code/cli.ts`), so what it appends reaches every reply and
+a side question's fork.
+
+- **What it costs:** only a cache miss when the appended text changes. Against the harness check's
+  fake API, three replies in a git folder with files changed between them sent byte-identical
+  system prompts until pockagent's part changed: Claude Code 2.1.352 puts git status in a
+  `<system-reminder>` at the start of your first message, and the folder, the OS and the date in a
+  system message after it, not in the system prompt. `excludeDynamicSections` wasn't needed.
+- **What the record was holding.** A new session's system prompt carried more than the chat's
+  instructions: the chat so far when a `/command` started it (a command has to start its message,
+  so the chat can't go in one), and the note on a transcript. The record kept them for the whole
+  session; without it they'd go after the first reply. A fresh review caught it. pockagent now keeps
+  that part with the session (`HarnessSession.preface`, from `toWorkInput`) and sends it again.
+- The harness check's side question checks that the fork and the next reply each get the system
+  prompt their run gave, and a new check that a session started with a `/command` keeps the chat
+  before it. `cli-asks.test.ts` checks the option is set.
+
 ## 2027-01-01: Claude Code keeps a session's first system prompt; background commands
 
 Found while building waiting on a background command (Claude Code 2.1.352, Agent SDK 0.3.354):
@@ -11,9 +34,8 @@ Found while building waiting on a background command (Claude Code 2.1.352, Agent
 - **`prompt_snapshot`.** Claude Code saves the system prompt in the session's transcript and sends
   that copy when the session is resumed or forked, ignoring `systemPrompt.append` from the new
   run. Everything pockagent appends per reply (the chat's system prompt, the project's CLAUDE.md,
-  the work note, the worktree note) is fixed at a Claude Code chat's first reply. Not fixed yet:
-  in ROADMAP (Ongoing: working in a folder). The harness check now proves it, so an upgrade that
-  changes it shows up.
+  the work note, the worktree note) is fixed at a Claude Code chat's first reply. Fixed the same
+  day with `snapshot: false` (above).
 - **Background tasks.** `background_tasks_changed` (a level, before `task_started`),
   `task_started`/`task_updated` with `is_backgrounded`, and `task_notification` as a task ends. A
   result that ends mid-turn goes into the next request; one that ends during the last step starts

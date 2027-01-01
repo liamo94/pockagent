@@ -340,6 +340,13 @@ plan's limits count them.
 The 1-hour cache shows: a fifth turn sent seven minutes after the fourth still read 4,338 tokens
 from it, and a sixth sent twenty minutes after that read 4,377.
 
+Working in a project, Claude Code carries its session on and is sent only your new message. Its
+system prompt goes fresh each run (`snapshot: false`, see [harnesses](harnesses.md)), and its own
+part of it stays the same between runs, so the cache is lost only when pockagent's part changes:
+your instructions, a persona or memory, as in the list above. What a session started with (the
+chat before a `/command`) is kept and sent the same way each run, so the second reply doesn't
+change the start either.
+
 ## Where tokens go
 
 An audit of every kind of call (6.19), with the usage log and a record of every request the app

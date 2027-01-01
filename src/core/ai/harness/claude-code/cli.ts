@@ -302,7 +302,13 @@ function workOptions(
     // No limit on its turns: it carries on until the task is done, or you stop it.
     maxTurns: undefined,
     settingSources: trusted ? ['user', 'project', 'local'] : ['user'],
-    systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }) },
+    // Rendered fresh for every run (`snapshot: false`). Claude Code otherwise keeps a session's
+    // first system prompt and sends it on every resume and side question, so a changed system
+    // prompt, persona, memory or worktree note would never reach it. Its own part stays the same
+    // from run to run (git status, the folder and the date go in messages), so the prompt cache is
+    // only lost when what we append changes, as in a chat on your keys. What a session started
+    // with beyond that is kept with it and sent again (`preface`, toWorkInput).
+    systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }), snapshot: false },
     mcpServers: { ...(work.mcpServers as Record<string, McpServerConfig>), ...(ours && { [OUR_SERVER]: ours }) },
     strictMcpConfig: true,
     ...sessionOptions(work),
@@ -323,8 +329,8 @@ function workOptions(
             async (input) => {
               const { tool_name, tool_input } = input as { tool_name: string; tool_input: unknown }
               const background = runsInBackground(tool_name, tool_input)
-              // A side question's answer ends with its turn, which would stop it. Refused rather
-              // than said in its system prompt: a fork answers with the session's, as first given.
+              // A side question's answer ends with its turn, which would stop it. Refused here
+              // rather than only asked in its system prompt, which a model can overlook.
               if (background && work.aside) {
                 return {
                   hookSpecificOutput: {

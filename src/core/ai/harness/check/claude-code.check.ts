@@ -428,7 +428,7 @@ describe.skipIf(!path)('Claude Code', () => {
         .split('\n')
         .filter(Boolean)
     let session: string | null = null
-    const run = async (prompt: string, aside?: true) => {
+    const run = async (prompt: string, system: string, aside?: true) => {
       const harness = {
         ...workIn(work, []),
         sessionId: session,
@@ -439,22 +439,23 @@ describe.skipIf(!path)('Claude Code', () => {
       }
       const result = streamText({
         model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
-        system: aside ? 'You are the harness check, asked aside.' : 'You are the harness check.',
+        system,
         prompt,
       })
       return result.text
     }
-    expect(await run('Remember the word kiwi.')).toBe('Noted.')
+    expect(await run('Remember the word kiwi.', 'You are the harness check.')).toBe('Noted.')
     const saved = sessions()
-    expect(await run('Which word was it?', true)).toBe('Kiwi.')
-    expect(await run('Carry on.')).toBe('Carried on.')
+    expect(await run('Which word was it?', 'You are the harness check, asked aside.', true)).toBe('Kiwi.')
+    expect(await run('Carry on.', 'You are the harness check, with a new persona.')).toBe('Carried on.')
     const [, side, refused, next] = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
     expect(refused).toContain('This is a side question')
-    // A resumed session, or a fork of it, is sent the system prompt it first had (Claude Code
-    // 2.1.352 keeps it in the session, a \`prompt_snapshot\`), whatever this run gave.
+    // A resumed session, and a fork of it, gets the system prompt this run gave, not the one it
+    // started with: Claude Code keeps a session's first unless told not to (\`snapshot: false\`).
     const systems = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).system))
-    expect(new Set(systems).size).toBe(1)
-    expect(systems[0]).not.toContain('asked aside')
+    expect(systems[1]).toContain('asked aside')
+    expect(systems[3]).toContain('with a new persona')
+    expect(systems[3]).not.toContain('asked aside')
     // The fork has the session's history, and the question.
     expect(side).toContain('Remember the word kiwi.')
     expect(side).toContain('Which word was it?')
@@ -683,6 +684,51 @@ describe.skipIf(!path)('Claude Code', () => {
       })
       expect(await result.text).toBe('Hello, Liam.')
       expect(JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)).toContain('Say hello to Liam.')
+    } finally {
+      rmSync(join(folder, 'commands'), { recursive: true, force: true })
+    }
+  })
+
+  it('keeps the chat before a / command that started a session, on the runs that carry it on', async () => {
+    const work = scratch('claude-command-session')
+    mkdirSync(join(folder, 'commands'), { recursive: true })
+    writeFileSync(join(folder, 'commands', 'greet.md'), '---\ndescription: Say hello\n---\nSay hello to $ARGUMENTS.')
+    try {
+      const api = await serve([anthropicText('Hello, Liam.'), anthropicText('Kiwi.')])
+      let session: string | null = null
+      let preface: string | undefined
+      const first = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), {
+          ...workIn(work, []),
+          onSession: (id: string, started?: string) => {
+            session = id
+            preface = started
+          },
+        }),
+        system: 'You are the harness check.',
+        messages: [
+          { role: 'user', content: 'Remember the word kiwi.' },
+          { role: 'assistant', content: 'Noted.' },
+          { role: 'user', content: '/greet Liam' },
+        ],
+      })
+      expect(await first.text).toBe('Hello, Liam.')
+      expect(preface).toContain('Remember the word kiwi.')
+      const next = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), {
+          ...workIn(work, []),
+          sessionId: session,
+          ...(preface && { preface }),
+        }),
+        system: 'You are the harness check.',
+        prompt: 'Which word was it?',
+      })
+      expect(await next.text).toBe('Kiwi.')
+      // The chat before the command is in no message, only the session's system prompt: it goes
+      // again, since the system prompt is sent fresh each run (\`snapshot: false\`).
+      const [, resumed] = api.sent.filter(isMessages).map((s) => body(s))
+      expect(JSON.stringify(resumed!.messages)).not.toContain('Remember the word kiwi.')
+      expect(JSON.stringify(resumed!.system)).toContain('Remember the word kiwi.')
     } finally {
       rmSync(join(folder, 'commands'), { recursive: true, force: true })
     }

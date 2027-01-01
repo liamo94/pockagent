@@ -2245,6 +2245,19 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   twice over three turns, a card answered during the wait, side by side, a subagent in the
   background (by default: refused beside a secret and on a side question; the Mac's sleep stops
   it) and the small window's header. #648
+- **Claude Code gets the system prompt as it is now** (the bug #648's review found, ROADMAP's
+  "Claude Code keeps a chat's first system prompt"). Deliberate on Claude Code's side: it records a
+  session's first system prompt to keep the prompt cache and earlier thinking, and the SDK's
+  `systemPrompt.snapshot: false` turns that off. pockagent now sets it for chats at work, so a
+  changed system prompt, persona, memory or worktree note reaches the next reply and a side
+  question. Measured against the harness check's fake API first: Claude Code's own part of the
+  prompt stays the same from reply to reply (git status, the folder and the date go in messages),
+  so the cache is only lost when what pockagent appends changes. A fresh review found what the
+  record had been holding: a session started with a `/command` had the chat before it in its
+  system prompt, and nowhere else. That part is now kept with the session (`preface`) and sent
+  again on each run that carries it on. The undo note, which the record had repeated on every
+  reply of a new session, now goes once, in the first message where a command doesn't need its
+  start. #649
 
 ## Snooze (1 January 2027)
 

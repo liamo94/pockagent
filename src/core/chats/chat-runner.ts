@@ -1390,6 +1390,7 @@ export class ChatRunner {
     return {
       folder: saved.folder,
       sessionId: saved.id,
+      ...(saved.preface && { preface: saved.preface }),
       aside: true,
       // Trusted as the folder it came from, unless it's a fork's code (15.11), as in `workFor`.
       ...(tree && {
@@ -1501,13 +1502,16 @@ export class ChatRunner {
         ...(tree.setup && { worktreeSetup: tree.setup }),
       }),
       sessionId: carriesOn ? saved.id : null,
+      ...(carriesOn && saved.preface && { preface: saved.preface }),
       ...(this.deps.pullRequestBase && { reviewBase: () => this.deps.pullRequestBase!(folder) }),
       ...(undone.length && {
         note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
       }),
       ...(snapshot?.kind === 'copies' &&
         snapshots && { beforeEdit: (path: string) => snapshots.beforeEdit(snapshot, path) }),
-      onSession: (id) =>
+      onSession: (id, started) => {
+        // What the session began with stays with it: the one it carried on, or the one it started.
+        const preface = carriesOn ? saved.preface : started
         void this.deps.store
           .updateChat(chat.id, {
             // Carrying on, what it has cost so far stays, for the next run's share (`spentBefore`).
@@ -1517,9 +1521,11 @@ export class ChatRunner {
               folder,
               provider,
               ...(carriesOn && saved.spent && { spent: saved.spent }),
+              ...(preface && { preface }),
             },
           })
-          .catch(() => {}),
+          .catch(() => {})
+      },
       ...(carriesOn && saved.spent && { spentBefore: saved.spent }),
       onSpent: (total) =>
         void this.deps.store
