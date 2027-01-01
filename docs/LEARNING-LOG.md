@@ -8,6 +8,27 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-01: handing work to another agent
+
+- **A subagent is a second agent loop with a fresh context.** Only its answer comes back, so the
+  parent's context stays small, but the worker knows nothing except its brief: the brief is the
+  whole handover. T3 Code's `delegate_task` sends only the task, never the parent's history, for
+  that reason, and Claude Code's fork subagents are the exception that copies the history in.
+- **Waiting for the answer is the hard part, not starting the work.** Either the parent holds its
+  turn open until the worker answers (Codex's `wait`, T3 Code's `mode: "wait"`, capped at 45
+  seconds), or it ends its turn and something outside the model starts its next turn when the
+  answer is ready (Claude Code's task notification, T3 Code's default). The model has no clock,
+  so being woken always needs a harness that can start a turn on its behalf.
+- **Fan-out is capped everywhere,** because each worker costs a context's worth of tokens and,
+  for a coding agent, a process and a copy of the files. Codex allows 6 open subagents and one
+  level by default, Claude Code's workflows 16 at once; past the cap, some refuse (the model is
+  told to do the rest itself) and some make the rest wait their turn. On your own API keys the
+  limit that bites first is the provider's rate limit, not the app's.
+- **Workers are usually threads with a parent.** Codex and T3 Code keep each worker as a real
+  conversation with its parent's ID, so it can be opened, listed under its parent and continued.
+  Read more: [agent loop](concepts/agent-loop.md); the plan is ROADMAP's "Agents that hand off
+  work".
+
 ## 2027-01-01: why a harness freezes its system prompt
 
 - **The system prompt sits near the front of every request,** so changing one word of it throws
