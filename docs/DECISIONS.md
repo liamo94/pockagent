@@ -3723,6 +3723,36 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             menu's "Merge #4 and #5" and the cards both show before anything merges. (The group B
             review found this reasoning didn't hold for `merge_when_green`, which has no menu:
             it now asks first, below.)
+        - **Waiting** (31 December 2026, `shared/waiting.ts`; Liam: "like waiting for CI to turn
+          green. This should maybe be different from 'running'"). A chat whose merge waits shows it
+          in the chat list, ⌘K and the menu bar's Active list: an hourglass where a status's dot
+          goes, and in place of its project line "Waiting on #606’s checks · 12m", "#606 is in
+          main’s merge queue", "Merging #606…" or "Waiting for #571 to merge first", the card's
+          sentence on hover. One waiting on you (a failed check, a review, a draft, conflicts, an
+          update, the method to pick) is Needs you's amber dot and amber words instead ("#607’s
+          Changelog failed"), since it waits for you to act, not for GitHub.
+          - **Not a ChatStatus,** though ROADMAP first said so. A status is one thing at a time and
+            is cleared to nothing by seeing a chat, a stopped reply and the rest, while a wait
+            outlives every reply in between and can sit beside an unread one. So it's worked out
+            from the merges each time (`chatWait`), one copy of what's waited on, read by the row,
+            ⌘K and the tray. The row's dot is the status's when there is one (an unread reply's
+            green wins), the hourglass otherwise; the second line says the wait unread or not.
+          - **What waits on you** is saved on the request (`you`), set by `judge` with the verdict,
+            and by the method to pick, a restack left to a person, GitHub refusing the merge and an
+            update that stopped. Any new sentence that doesn't set it clears it, so it never
+            outlasts what caused it. A pass that couldn't ask GitHub keeps it.
+          - **It costs nothing:** it isn't busy, so Quit, Restart to Update, sending and Compact
+            don't wait on it, and the menu bar icon stays as it was (it says what runs or wants you
+            now). Several merges in one chat say their numbers ("Waiting on #606 and #607"), and
+            only the ones that need you when some do. The layers of a chain asked along with one
+            aren't counted again, but one that needs you is shown in its top's place ("#605’s
+            Changelog failed"), the top says "Waiting for #605 to merge first" while the one below
+            is still to merge, and a layer left waiting when its top ended on its own counts as
+            asked.
+          - **Stop waiting**, on the row's menu and in ⌘K, cancels what it waits on, as the card's
+            Cancel does. When a merge ends, nothing new happens (Liam): the transcript's line and
+            the notification, as before, and no new turn. A wait the model asks for (Carry on when
+            done) is what starts a new turn.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

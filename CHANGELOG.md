@@ -66,6 +66,11 @@ What's new in each version of pockagent, newest first.
 
 ### Chat list, Settings and the window
 
+- A chat waiting for its pull request to merge when green says so in the chat list, ⌘K and the
+  menu bar: an hourglass and "Waiting on #606's checks · 12m", "#606 is in main's merge queue" and
+  so on, apart from a reply that's running. When the merge is waiting on you instead (a failed
+  check, a review, conflicts), it's amber, like a question waiting for your answer: "#607's
+  Changelog failed". Stop waiting, on the chat's ⋯ menu and in ⌘K, cancels the merge.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.

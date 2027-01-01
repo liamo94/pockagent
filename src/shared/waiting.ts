@@ -1,0 +1,78 @@
+import { mergeActive, mergedPrs, namesList, type MergeRequest } from './merges'
+
+/**
+ * Waiting (Liam: "like waiting for CI to turn green. This should maybe be different from
+ * 'running'"): a chat that isn't replying but waits on something outside it, today a Merge when
+ * green (15.6). It isn't a ChatStatus: a chat can wait and have an unread reply at once, and the
+ * wait outlives every reply in between. It's worked out from the merges each time, so there's one
+ * copy of what's waited on, and it costs nothing: Quit, sending and Compact don't wait for it.
+ */
+export interface ChatWait {
+  /** In a few words, for the chat list's second line, ⌘K and the menu bar: "Waiting on #606’s checks". */
+  label: string
+  /** What it says in full, for a tooltip: the merge card's sentence. */
+  detail: string
+  /** When it began: the first merge was asked then. */
+  since: number
+  /** It waits on you (a failed check, a review, conflicts): shown as Needs you, not as Waiting. */
+  needsYou: boolean
+  /** The merges it waits on, which Stop waiting cancels. */
+  merges: string[]
+}
+
+/**
+ * What the chat waits on, or null. The merges asked for in it, not the layers of a chain asked
+ * along with one (they're cancelled with it), though a layer that needs you is shown in the
+ * top's place, and one left waiting after its top ended counts as asked. Several say their
+ * numbers: "Waiting on #3 and #4".
+ */
+export function chatWait(chatId: string, merges: MergeRequest[]): ChatWait | null {
+  const active = merges.filter((r) => r.chatId === chatId && mergeActive(r))
+  const ids = new Set(active.map((r) => r.id))
+  const asked = active.filter((r) => !r.addedFor || !ids.has(r.addedFor))
+  if (!asked.length) return null
+  // Each by what holds it up: a layer below it that needs you, else itself.
+  const shown = asked.map((r) => active.find((layer) => layer.addedFor === r.id && layer.you) ?? r)
+  const you = shown.filter((r) => r.you)
+  const first = you[0] ?? shown[0]!
+  const label =
+    shown.length === 1 || you.length === 1
+      ? mergeWaitLabel(first, merges)
+      : you.length
+        ? `${namesList(you.map(mergedPrs))} need you`
+        : `Waiting on ${namesList(shown.map(mergedPrs))}`
+  return {
+    label,
+    detail: first.said,
+    since: Math.min(...asked.map((r) => r.askedAt)),
+    needsYou: !!you.length,
+    merges: asked.map((r) => r.id),
+  }
+}
+
+/** One merge's few words. */
+function mergeWaitLabel(request: MergeRequest, merges: MergeRequest[]): string {
+  const prs = mergedPrs(request)
+  // Amber says it's yours: the words say what, short enough for a row beside its title.
+  if (request.you) return request.failed?.length ? `${prs}’s ${checkWord(request.failed)} failed` : `${prs} needs you`
+  if (request.status === 'merging') return `Merging ${prs}…`
+  if (request.status === 'queued') return `${prs} is in ${request.base}’s merge queue`
+  // A chain's next one up waits for the one below while that's still to merge.
+  const below = request.after && merges.some((r) => mergeActive(r) && r.repo === request.repo && r.pr === request.after)
+  if (below) return `Waiting for #${request.after} to merge first`
+  if (request.place) return `Waiting for #${request.place.after} to merge first`
+  return `Waiting on ${prs}’s checks`
+}
+
+const checkWord = (failed: string[]): string => (failed.length === 1 ? failed[0]! : 'checks')
+
+/** Each chat's wait, for the menu bar's Active list. */
+export function chatWaits(merges: MergeRequest[]): Record<string, ChatWait> {
+  const ids = new Set(merges.filter(mergeActive).map((r) => r.chatId))
+  return Object.fromEntries(
+    [...ids].flatMap((id) => {
+      const wait = chatWait(id, merges)
+      return wait ? [[id, wait] as const] : []
+    }),
+  )
+}

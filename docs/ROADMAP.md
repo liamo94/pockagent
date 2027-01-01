@@ -1169,16 +1169,11 @@ are a few each. The default terminal went under Ongoing: working in a folder.
   section kept at the bottom like Done, and comes back at that time at the top, unread, with a
   notification. Unsnooze from its row. Checked by the same timer as Move old chats to Done. To
   decide: whether a snoozed chat that needs you (a card, a failed reply) comes back early.
-- **A Waiting state, apart from Running** (Liam: "like waiting for CI to turn green. This should
-  maybe be different from 'running'"). A chat is replying (the spinner) or not. A chat waiting on
-  something outside it (CI, a review, a merge, a long build) gets a status of its own:
-  - **Its own mark,** neither the spinner nor Needs you's amber, and "Waiting on #606's checks"
-    with how long on the row's second line and in the menu bar's Active list, with Cancel.
-  - **It isn't busy:** it costs nothing while it waits, and Quit doesn't treat it as a reply
-    running. When the wait ends, the chat starts a new turn with the result and a notification.
-  - **Set by** the model through Carry on when done's wait (under The full app, above; this is the
-    state it shows), and by Merge when green (15.6), which already waits on checks.
-  - A new kind in `ChatStatus` (`shared/chat-status.ts`).
+- **Waiting, for the model's own waits** (Liam). Waiting is built for Merge when green (HISTORY.md):
+  an hourglass and "Waiting on #606's checks · 12m" in the chat list, ⌘K and the menu bar, and Stop
+  waiting. Carry on when done's waits (under The full app, above) show the same way, through
+  `chatWait` (`shared/waiting.ts`), and unlike a merge's they start a new turn with the result and
+  a notification when they end.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

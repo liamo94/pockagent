@@ -40,6 +40,8 @@ export interface CommandContext {
   messageSelected: boolean
   /** A reply or a summary is running in the chat. */
   busy: boolean
+  /** The chat on screen waits on something outside it, a merge (shared/waiting.ts): Stop waiting. */
+  waiting?: boolean
   /**
    * The text of the reply to your latest message, or null (none yet, or no text). For a structured
    * reply that fits, its JSON.
@@ -1365,6 +1367,14 @@ export const COMMANDS = [
     when: (ctx) => !!ctx.chat && !ctx.chat.archivedAt && !ctx.chat.temporary,
     // Its name until Liam called the section Done, so it was clear you can come back to them.
     aliases: ['archive', 'finished', 'put away', 'hide chat'],
+  },
+  {
+    id: 'stop-waiting',
+    title: 'Stop waiting',
+    runsIn: 'window',
+    when: (ctx) => !!ctx.waiting,
+    why: () => 'the chat isn’t waiting on anything',
+    aliases: ['cancel merge', 'cancel wait', 'don’t merge', 'merge when green'],
   },
   {
     id: 'unarchive-chat',

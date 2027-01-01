@@ -27,6 +27,8 @@ import { TagPill } from '../TagPill'
 import { Highlight } from '../Highlight'
 import { StatusLabel } from '../ChatActivity'
 import { StatusDot } from '../StatusDot'
+import { WaitDot, WaitLabel } from '../ChatWait'
+import { useChatWait } from '@/lib/chat-wait'
 import { Matched } from './matched'
 import type { PageProps } from './pages'
 import { usePickRank } from './picks'
@@ -320,6 +322,7 @@ export function ChatItem({
   'value' | 'onSelect' | 'children'
 >) {
   const status = useChatStatus(chat.id)
+  const wait = useChatWait(chat.id)
   return (
     // A search hit names its message too (`@<message>`), for the preview (8.15g).
     <CommandItem value={`chat:${chat.id}${chat.messageId ? `@${chat.messageId}` : ''}`} onSelect={onSelect} {...rest}>
@@ -355,12 +358,15 @@ export function ChatItem({
       ) : (
         chat.bookmarked && <BookmarkIcon aria-label="Bookmarked" className="size-3 text-muted-foreground" />
       )}
-      <StatusDot status={status ?? undefined} />
+      {status ? <StatusDot status={status} /> : wait && <WaitDot wait={wait} />}
       {isBusy(status) && status.since !== undefined && <RunningTime since={status.since} className="text-xs" />}
-      {/* What a running reply is doing can be long ("Read src/renderer/…"): it gives way to the title. */}
-      <span className="max-w-48 truncate text-xs text-muted-foreground tabular-nums">
+      {/* What a running reply is doing can be long ("Read src/renderer/…"): it gives way to the title.
+          A chat waiting on a merge says so, and for how long, as its row in the chat list does. */}
+      <span className="flex max-w-48 min-w-0 items-center gap-1 truncate text-xs text-muted-foreground tabular-nums">
         {isBusy(status) ? (
           <StatusLabel status={status} />
+        ) : wait ? (
+          <WaitLabel wait={wait} />
         ) : (
           <>
             <span aria-hidden>{shortAgo(chat.lastActiveAt)}</span>

@@ -23,6 +23,7 @@ import {
   CircleCheckIcon,
   CircleXIcon,
   CircleIcon,
+  CircleStopIcon,
   CornerLeftUpIcon,
   ArrowUpRightIcon,
   FolderIcon,
@@ -93,6 +94,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { useInlineEdit } from '@/hooks/useInlineEdit'
 import { useSearch } from '@/hooks/useSearch'
 import { api } from '@/lib/api'
+import { stopChatWait, useChatWait } from '@/lib/chat-wait'
 import { exportChats } from '@/lib/data'
 import { copyText, runCommand, useShortcutHint } from '@/lib/commands'
 import { formatShortcut, groupByDate, shortAgo, timeAgo } from '@/lib/format'
@@ -116,6 +118,7 @@ import { FilterChips, FilterMenu } from './SearchFilters'
 import { InlineEdit } from './InlineEdit'
 import { ProviderLogo, providerLogo } from './ProviderLogo'
 import { ChatActivity } from './ChatActivity'
+import { WaitDot, WaitLine } from './ChatWait'
 import { StatusDot } from './StatusDot'
 import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
@@ -206,6 +209,9 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
   const renameInput = useRef<HTMLInputElement>(null)
   const now = useMinute()
   const busy = isBusy(status)
+  // Waiting on a merge (Liam: "different from 'running'"): its own mark when there's no status to
+  // show, and its own second line, unread or not, until it ends.
+  const wait = useChatWait(chat.id)
   // The model is said only where it isn't your default (Liam's list): the same name on every row
   // told rows apart by nothing.
   const showsModel = !usual || !sameModel(chat.model, usual)
@@ -312,6 +318,12 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
             Bookmark
           </Item>
         )
+      )}
+      {wait && (
+        <Item onSelect={() => stopChatWait(chat.id)}>
+          <CircleStopIcon />
+          Stop waiting
+        </Item>
       )}
       {chat.archivedAt ? (
         <Item onSelect={() => unarchive(chat)}>
@@ -473,10 +485,16 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
               className={cn('ml-2 size-3 shrink-0 fill-current text-muted-foreground', makesWay)}
             />
           )}
-          {status && (
+          {status ? (
             <span className={cn('ml-2 flex shrink-0', makesWay)}>
               <StatusDot status={status} />
             </span>
+          ) : (
+            wait && (
+              <span className={cn('ml-2 flex shrink-0', makesWay)}>
+                <WaitDot wait={wait} />
+              </span>
+            )
           )}
           {/* How long its reply has run (12.19), beside the spinner. */}
           {busy && status.since !== undefined && (
@@ -595,6 +613,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
           </div>
         ) : busy ? (
           !compact && <ChatActivity id={`${rowId}-more`} status={status} />
+        ) : wait ? (
+          !compact && <WaitLine id={`${rowId}-more`} wait={wait} />
         ) : (
           !compact &&
           (place !== undefined || task || changed || showsModel || tags.length > 0) && (

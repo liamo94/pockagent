@@ -53,6 +53,8 @@ ART_OUTLINE = 50  # and every shape has a dark grey (#323232) outline
 GREEN = (16, 185, 129, 255)
 RED = (239, 61, 63, 255)
 AMBER = (245, 158, 11, 255)
+# Sky for a chat waiting on something outside it (a merge's checks): neither busy nor needing you.
+SKY = (14, 165, 233, 255)
 SUPER = 8  # draw large, then shrink, for smooth edges
 LOGO_STROKE = 22  # in logo.svg units; the drawing's 14 is too thin at 18px
 HALF_OPEN = 0.35  # how open the eyes are mid-blink
@@ -124,6 +126,17 @@ def menu_dot(colour):
         draw = ImageDraw.Draw(img)
         c, r = 8 * s, 3.5 * s
         draw.ellipse([c - r, c - r, c + r, c + r], fill=colour)
+    return paint
+
+
+def menu_hourglass(colour):
+    """An hourglass, for a chat waiting on a merge in the Active list, as the sidebar marks it."""
+    def paint(img, s):
+        draw = ImageDraw.Draw(img)
+        draw.rectangle([4.5 * s, 2.5 * s, 11.5 * s, 3.7 * s], fill=colour)
+        draw.rectangle([4.5 * s, 12.3 * s, 11.5 * s, 13.5 * s], fill=colour)
+        draw.polygon([(5.3 * s, 3.7 * s), (10.7 * s, 3.7 * s), (8 * s, 8 * s)], fill=colour)
+        draw.polygon([(8 * s, 8 * s), (10.7 * s, 12.3 * s), (5.3 * s, 12.3 * s)], fill=colour)
     return paint
 
 
@@ -270,6 +283,7 @@ def main():
     render("dotAmber", 16, menu_dot(AMBER))
     render("warningRed", 16, menu_warning())
     render("dotGreyTemplate", 16, menu_dot((0, 0, 0, 140)))
+    render("hourglassSky", 16, menu_hourglass(SKY))
     app_icon()
     mascot()
     incognito_mascot()

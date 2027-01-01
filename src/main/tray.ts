@@ -10,7 +10,8 @@ import {
   type Rectangle,
 } from 'electron'
 import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
-import { timeAgo } from '@shared/format'
+import type { ChatWait } from '@shared/waiting'
+import { formatRunning, timeAgo } from '@shared/format'
 import { bookmarksFirst } from '@shared/recent-chats'
 import type { CommandId } from '@shared/commands'
 import type { Chat } from '@shared/types'
@@ -64,6 +65,7 @@ const icon = (name: string): NativeImage => nativeImage.createFromPath(resource(
 export class TrayIcon {
   private tray: Tray
   private statuses: Record<string, ChatStatus> = {}
+  private waits: Record<string, ChatWait> = {}
   private animation: NodeJS.Timeout | undefined
   private update: UpdateStatus = { kind: 'idle', checkedAt: null }
 
@@ -85,6 +87,14 @@ export class TrayIcon {
   setStatuses(statuses: Record<string, ChatStatus>): void {
     this.statuses = Object.fromEntries(Object.entries(statuses).filter(([, status]) => status.type !== 'done'))
     this.render()
+  }
+
+  /**
+   * Chats waiting on a merge: in the Active list, but not on the icon, which says what runs or
+   * wants you now, and a wait costs nothing until it ends.
+   */
+  setWaits(waits: Record<string, ChatWait>): void {
+    this.waits = waits
   }
 
   /** Auto-update's status (13.4): a downloaded version puts Restart to Update at the top of the menu. */
@@ -154,11 +164,22 @@ export class TrayIcon {
       { type: 'separator' },
     ]
 
-    const active = chats.filter((c) => this.statuses[c.id])
+    const active = chats.filter((c) => this.statuses[c.id] || this.waits[c.id])
     if (active.length > 0) {
       items.push({ label: 'Active', enabled: false })
       for (const chat of active) {
-        const status = this.statuses[chat.id]!
+        const status = this.statuses[chat.id]
+        const wait = this.waits[chat.id]
+        if (!status) {
+          // Waiting on a merge: an hourglass, amber when it waits on you. Its card has Cancel.
+          items.push({
+            label: chat.title,
+            sublabel: `${wait!.label} · ${formatRunning(Date.now() - wait!.since)}`,
+            icon: icon(wait!.needsYou ? 'dotAmber' : 'hourglassSky'),
+            click: () => this.actions.openChat(chat.id),
+          })
+          continue
+        }
         items.push({
           label: chat.title,
           sublabel: statusLabel(status),

@@ -135,6 +135,23 @@ describe('judge', () => {
     expect(said({ mergeState: 'UNKNOWN' })).toMatch(/Waiting for GitHub/)
   })
 
+  it('marks what waits on you, not on GitHub or CI, so the chat shows Needs you', () => {
+    const you = (
+      pr: Partial<PullRequestState>,
+      checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')],
+    ) => {
+      const verdict = judge(request(), view(pr), checks, REQUIRED, 'not', 0)
+      return verdict.kind === 'wait' ? !!verdict.you : verdict.kind
+    }
+    expect(you({ draft: true })).toBe(true)
+    expect(you({ mergeState: 'BLOCKED', review: 'REVIEW_REQUIRED' })).toBe(true)
+    expect(you({ mergeState: 'BEHIND' })).toBe(true)
+    expect(you({ mergeState: 'DIRTY' })).toBe(true)
+    expect(you({}, [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')])).toBe(true)
+    expect(you({}, [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')])).toBe(false)
+    expect(you({ mergeState: 'UNKNOWN' })).toBe(false)
+  })
+
   it('ends when GitHub says merged or closed', () => {
     expect(judge(request(), view({ state: 'MERGED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'merged' })
     expect(judge(request(), view({ state: 'CLOSED' }), [], REQUIRED, 'not', 0)).toMatchObject({ status: 'cancelled' })
@@ -233,11 +250,19 @@ describe('MergeWatch', () => {
     expect(asked.askMethod).toEqual({ allowed: ['merge', 'squash'], preferred: 'merge' })
     await watch.run()
     expect(list()[0]).toMatchObject({ status: 'waiting', said: 'Waiting for Checks (Linux).', checks: REQUIRED })
+    expect(list()[0]?.you).toBeUndefined()
+    // A failed check waits on you, until it passes.
+    state.checks = [check('Checks (Linux)', 'fail'), check('Changelog', 'pass')]
+    await watch.run()
+    expect(list()[0]).toMatchObject({ failed: ['Checks (Linux)'], you: true })
+    state.checks = [check('Checks (Linux)', 'pending'), check('Changelog', 'pass')]
+    await watch.run()
+    expect(list()[0]?.you).toBeUndefined()
     state.checks = [check('Checks (Linux)', 'pass'), check('Changelog', 'pass')]
     await watch.run()
     // Green, but no method yet: it doesn't pick one for you.
     expect(merged).not.toHaveBeenCalled()
-    expect(list()[0]?.said).toBe('Its checks passed. Pick how to merge it.')
+    expect(list()[0]).toMatchObject({ said: 'Its checks passed. Pick how to merge it.', you: true })
     watch.setMethod(asked.id, 'squash')
     expect(methods['me/app']).toBe('squash')
     await watch.run()
@@ -280,6 +305,7 @@ describe('MergeWatch', () => {
     expect(list()[0]).toMatchObject({
       status: 'waiting',
       said: 'GitHub didn’t merge it: gh: Pull Request is not mergeable (HTTP 405)',
+      you: true,
     })
   })
 
@@ -680,7 +706,11 @@ describe('MergeWatch, group B review', () => {
     await watch.run()
     await watch.run()
     expect(merged.mock.calls.map((call) => call[2])).toEqual([8])
-    expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^GitHub didn’t merge them/) })
+    expect(list()[0]).toMatchObject({
+      status: 'waiting',
+      said: expect.stringMatching(/^GitHub didn’t merge them/),
+      you: true,
+    })
   })
 
   it('lets go of a stack’s merge GitHub can’t say anything about, so it can be cancelled', async () => {
@@ -936,6 +966,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     await refused.watch.run()
     expect(refused.update).toHaveBeenCalledTimes(1)
     expect(refused.list()[0]!.updateStopped).toMatch(/couldn’t update it: feature has changes not committed/)
+    expect(refused.list()[0]!.you).toBe(true)
   })
 
   it(`gives up updating after ${MAX_UPDATES} tries`, async () => {
@@ -1301,11 +1332,13 @@ describe('MergeWatch restacking a chain’s top (15.10a)', () => {
     expect(list()[1]!.said).toBe(
       '#3 was squashed or rebased into main, so this branch still has its old commits. Restack it (Restack onto main, in its pull request chip) and it merges once its checks pass.',
     )
+    expect(list()[1]!.you).toBe(true)
     state.restack = {
       refused: '#3 merged into release, not main, so leaving its commits out would leave release’s out too.',
     }
     await watch.run()
     expect(list()[1]!.said).toMatch(/and pockagent can’t restack it: #3 merged into release/)
+    expect(list()[1]!.you).toBe(true)
     expect(update).not.toHaveBeenCalled()
   })
 

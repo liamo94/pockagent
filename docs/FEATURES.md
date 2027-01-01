@@ -424,8 +424,10 @@ code block, ↩ on an empty last line to leave it) and lists.
 - **A chat in its own window** (Later). Pop a chat out, so two sit side by side.
 - **Snooze a chat** (Later, Liam). Hide a chat until later today, tomorrow or a time you type; it
   comes back at the top, unread, with a notification.
-- **A Waiting state** (Later, Liam). A chat waiting on CI, a review or a merge shows "Waiting on
-  #606's checks", apart from a running reply, and carries on when the wait ends.
+- **A Waiting state** (Liam). A chat whose Merge when green waits shows an hourglass and "Waiting
+  on #606's checks · 12m", apart from a running reply, in the chat list, ⌘K and the menu bar, with
+  Stop waiting; one waiting on you (a failed check, a review) is amber. Waits the model asks for
+  (Carry on when done, Later) will show the same way and carry on when they end.
 
 ## Command palette (⌘K)
 
