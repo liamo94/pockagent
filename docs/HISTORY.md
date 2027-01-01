@@ -2296,4 +2296,4 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
   folded, `hand_off` on models on keys, then on Claude Code and Codex, Codex's subagents shown,
   and wider waits; workers as hidden chats; 4 at once in a reply, 2 of them harnesses, 20 in a
   reply, 8 across the app, one level deep. ROADMAP's "Agents that hand off work" has the plan, and
-  the right panel's Running tab. #PR
+  the right panel's Running tab. #652
