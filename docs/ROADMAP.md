@@ -172,9 +172,13 @@ or alongside a phase that changes the same screen.
     Run saved prompt › with its input are the next ones; each is an entry in
     `ARGUMENT_COMMANDS` (`shared/command-args.ts`) and a page.
   - **More places to continue on** (from 8.8). Cursor (not installed when 8.8 was built: check its
-    prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app),
-    Terminal and iTerm beside Ghostty, and T3 Code's own prompt link if it gets one. Each is an
-    entry in `HANDOFF_APPS` and a case in `handoffUrl` (`shared/handoff.ts`).
+    prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app), and
+    T3 Code's own prompt link if it gets one. Each is an entry in `HANDOFF_APPS` and a case in
+    `handoffUrl` (`shared/handoff.ts`). The terminals are done: claude and codex open in yours.
+  - **claude or codex in Warp.** Warp's links open a tab in a folder but can't run anything, so
+    with Warp as your terminal, Continue on… uses the next one you have. Warp's launch
+    configurations (a YAML file, `warp://launch/…`) can run a command, in a new window; try them
+    on a Mac with Warp before offering it.
   - **CLAUDE.md files further down** (from 8.6). A project sends the CLAUDE.md and AGENTS.md at
     its folder's top; Claude Code also reads one in the folder you're working in, and
     `~/.claude/CLAUDE.md`. Send the chat's own folder's too when it's deeper than the project's
@@ -583,20 +587,6 @@ whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
   and queues while it only writes. There's no way to say "stop and take this instead": a Send now
   on the Queued chip, or ⌘↩, that stops the reply and sends. Compare how T3 Code lets you pick steer
   or queue per message.
-- **Your terminal, and a tab rather than a window** (Liam, 29 December 2026). Open folder in…
-  keeps every terminal (Terminal, iTerm, Ghostty, Warp). Add a default terminal in Settings →
-  Editor, beside the editor, that "Open in terminal" and Continue on…'s "claude in …" and "codex
-  in …" use. Today those only offer Ghostty (`HANDOFF_APPS`, `shared/handoff.ts`).
-  - **A tab when the app is already open.** Ghostty opens as a new instance with its own Dock icon
-    (`openInGhostty`), since a running one ignores a folder it's given. Ghostty 1.4 (on Liam's Mac)
-    has AppleScript: `new tab` with a `surface configuration` that sets `initial working
-    directory` and `command`, so a running Ghostty can get a tab, and a closed one opens as now.
-    iTerm's AppleScript makes a tab (`create tab with default profile`, then `write text`). Warp's
-    link already opens a tab. Terminal has no tab command (`do script` opens a window), so it
-    keeps opening one.
-  - **Ask first:** scripting another app shows macOS's "pockagent wants to control Ghostty"
-    prompt once (Automation). Ghostty's own `macos-applescript` setting is on by default; someone
-    who turned it off gets a new window, as now.
 
 ## Ongoing: performance
 

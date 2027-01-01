@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { handoffFallback, handoffPrompt, handoffUrl } from './handoff'
+import { handoffApp, handoffFallback, handoffName, handoffPrompt, handoffUrl } from './handoff'
 
 describe('Continue on…', () => {
   it('writes the handoff: a summary and your last message, the whole chat, or a file to read', () => {
@@ -35,6 +35,12 @@ describe('Continue on…', () => {
     expect(handoffUrl('claude-code', '/compact', null)).toBeNull()
     expect(handoffFallback('claude-code', '/u/x')).toBe('claude://code/new?folder=%2Fu%2Fx')
     expect(handoffFallback('t3-code', null)).toBe('t3code://app')
-    expect(handoffFallback('ghostty-claude', null)).toBeNull()
+    expect(handoffFallback('terminal-claude', null)).toBeNull()
+  })
+
+  it('names claude and codex by your terminal, and knows them by their old Ghostty IDs', () => {
+    expect(handoffName(handoffApp('terminal-claude')!, 'iterm')).toBe('claude in iTerm')
+    expect(handoffName(handoffApp('ghostty-codex')!, 'ghostty')).toBe('codex in Ghostty')
+    expect(handoffName(handoffApp('chatgpt')!, 'iterm')).toBe('ChatGPT')
   })
 })

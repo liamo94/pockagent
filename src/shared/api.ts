@@ -7,7 +7,7 @@ import type { KnowledgeFileInfo, KnowledgeStatus } from './knowledge'
 import type { CameFrom } from './came-from'
 import type { ChatFilter } from './chat-filter'
 import type { Picks } from './frecency'
-import type { HandoffAppId } from './handoff'
+import type { HandoffAppId, HandoffChoice } from './handoff'
 import type { OpenInAppId, OpenInChoice } from './open-in'
 import type { BranchDetails, BranchDetailsList } from './branch-list'
 import type { BranchPullRequests, BranchRef, BranchStatus, PullResult, SwitchResult, UpdateResult } from './git'
@@ -922,14 +922,15 @@ export interface PockagentApi {
   }
   /** Continue on… (8.8): hands a chat to another app (shared/handoff.ts). */
   handoff: {
-    /** The apps on this Mac it can go to, the one you used last first. */
-    apps(): Promise<HandoffAppId[]>
+    /** The apps on this Mac it can go to, the one you used last first, claude and codex named by your terminal. */
+    apps(): Promise<HandoffChoice[]>
     /**
      * Hands the chat to `app`: a summary (one small call to the summary model) and your last
      * message, or the whole chat. Opens it there ready to send, or copies it when the app can't
-     * take it in a link. Resolves to whether it was copied. Throws a sentence to show you.
+     * take it in a link. Resolves to whether it was copied, and the app's name for the toast
+     * ("claude in Ghostty"). Throws a sentence to show you.
      */
-    send(chatId: string, app: HandoffAppId, whole: boolean): Promise<{ copied: boolean }>
+    send(chatId: string, app: HandoffAppId, whole: boolean): Promise<{ copied: boolean; name: string }>
   }
   /** Bookmarks (11.12): messages, or images in them, you marked to find again. */
   bookmarks: {

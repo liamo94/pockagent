@@ -2,6 +2,7 @@ import { z } from 'zod'
 import { defaultShortcuts, findCommand } from './commands'
 import { CLIPBOARD_CHIP_IDS } from './clipboard-chip'
 import { EDITOR_IDS } from './editors'
+import { TERMINAL_IDS } from './terminals'
 import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
 import { TOOL_GROUP_IDS } from './model-tools'
@@ -374,6 +375,11 @@ export const settingsSchema = z
     backupFolder: z.string().nullable().default(null).catch(null),
     /** Where "Open chat in editor" opens chats (shared/editors.ts). */
     editor: z.enum(EDITOR_IDS).default('default').catch('default'),
+    /**
+     * Your terminal (shared/terminals.ts), for Continue on… and Open in terminal. Null until you
+     * pick one: then the first you have, Ghostty first.
+     */
+    terminal: z.enum(TERMINAL_IDS).nullable().default(null).catch(null),
     /**
      * Keep the last few model requests in memory, to inspect (core/ai/recorder.ts). Null until you
      * choose, which means on in dev builds and off in the installed app.

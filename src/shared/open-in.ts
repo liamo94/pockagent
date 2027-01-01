@@ -25,10 +25,10 @@ export interface OpenInApp {
   /** Other words that find it in ⌘K, "vscode" for VS Code. Not "show": too many commands start with it. */
   keywords?: string
   /**
-   * How it takes a folder, when not as a file to open: Ghostty only takes one as it starts, and Warp
-   * by its own link.
+   * How it takes a folder, when not as a file to open: Finder shows it, and a terminal gets a tab
+   * where it can (shared/terminals.ts).
    */
-  opens?: 'finder' | 'ghostty' | 'warp'
+  opens?: 'finder' | 'terminal'
 }
 
 /** In the order ⌘K lists them before you've used any: editors, Finder, then terminals. */
@@ -65,17 +65,32 @@ export const OPEN_IN_APPS: OpenInApp[] = [
     bundleIds: ['com.apple.Terminal'],
     app: '/System/Applications/Utilities/Terminal.app',
     keywords: 'shell',
+    opens: 'terminal',
   },
-  { id: 'iterm', name: 'iTerm', bundleIds: ['com.googlecode.iterm2'], app: 'iTerm', keywords: 'iterm2 terminal' },
+  {
+    id: 'iterm',
+    name: 'iTerm',
+    bundleIds: ['com.googlecode.iterm2'],
+    app: 'iTerm',
+    keywords: 'iterm2 terminal',
+    opens: 'terminal',
+  },
   {
     id: 'ghostty',
     name: 'Ghostty',
     bundleIds: ['com.mitchellh.ghostty'],
     app: 'Ghostty',
     keywords: 'terminal',
-    opens: 'ghostty',
+    opens: 'terminal',
   },
-  { id: 'warp', name: 'Warp', bundleIds: ['dev.warp.Warp-Stable'], app: 'Warp', keywords: 'terminal', opens: 'warp' },
+  {
+    id: 'warp',
+    name: 'Warp',
+    bundleIds: ['dev.warp.Warp-Stable'],
+    app: 'Warp',
+    keywords: 'terminal',
+    opens: 'terminal',
+  },
 ]
 
 /** An app on this Mac that can open the folder, as main lists it for ⌘K. */

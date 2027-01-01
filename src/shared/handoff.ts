@@ -5,8 +5,10 @@
  * to paste (T3 Code, a terminal). Nothing is sent until you press send there.
  */
 
+import { TERMINAL_NAMES, type TerminalId } from './terminals'
+
 export type HandoffAppId =
-  'claude-code' | 'codex' | 'claude-ai' | 'chatgpt' | 't3-code' | 'ghostty-claude' | 'ghostty-codex'
+  'claude-code' | 'codex' | 'claude-ai' | 'chatgpt' | 't3-code' | 'terminal-claude' | 'terminal-codex'
 
 export interface HandoffApp {
   id: HandoffAppId
@@ -15,6 +17,8 @@ export interface HandoffApp {
   takesFolder: boolean
   /** It can read a file, so the whole chat goes as one it's told to read rather than in the prompt. */
   readsFiles: boolean
+  /** The command-line tool it runs in your terminal (shared/terminals.ts). */
+  cli?: 'claude' | 'codex'
 }
 
 export const HANDOFF_APPS: HandoffApp[] = [
@@ -23,11 +27,24 @@ export const HANDOFF_APPS: HandoffApp[] = [
   { id: 'claude-ai', name: 'Claude', takesFolder: false, readsFiles: false },
   { id: 'chatgpt', name: 'ChatGPT', takesFolder: false, readsFiles: false },
   { id: 't3-code', name: 'T3 Code', takesFolder: false, readsFiles: false },
-  { id: 'ghostty-claude', name: 'claude in Ghostty', takesFolder: true, readsFiles: true },
-  { id: 'ghostty-codex', name: 'codex in Ghostty', takesFolder: true, readsFiles: true },
+  { id: 'terminal-claude', name: 'claude in your terminal', takesFolder: true, readsFiles: true, cli: 'claude' },
+  { id: 'terminal-codex', name: 'codex in your terminal', takesFolder: true, readsFiles: true, cli: 'codex' },
 ]
 
-export const handoffApp = (id: string): HandoffApp | undefined => HANDOFF_APPS.find((a) => a.id === id)
+/** IDs from before you could pick a terminal, still in what you used last and ⌘K's picks. */
+const RENAMED: Record<string, HandoffAppId> = { 'ghostty-claude': 'terminal-claude', 'ghostty-codex': 'terminal-codex' }
+
+export const handoffApp = (id: string): HandoffApp | undefined => HANDOFF_APPS.find((a) => a.id === (RENAMED[id] ?? id))
+
+/** What the app is called here: claude and codex by the terminal they open in, "claude in Ghostty". */
+export const handoffName = (app: HandoffApp, terminal: TerminalId): string =>
+  app.cli ? `${app.cli} in ${TERMINAL_NAMES[terminal]}` : app.name
+
+/** An app Continue on… can use on this Mac, named as handoffName names it. */
+export interface HandoffChoice {
+  id: HandoffAppId
+  name: string
+}
 
 /** The longest prompt Claude's and Codex's apps take in a link (Claude cuts at 30,000). */
 const APP_PROMPT = 30_000

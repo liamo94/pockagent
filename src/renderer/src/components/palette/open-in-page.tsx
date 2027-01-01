@@ -5,6 +5,7 @@ import { folderName } from '@shared/folders'
 import { pickKey } from '@shared/frecency'
 import { fuzzySort } from '@shared/fuzzy'
 import { openInLabel, openInMatches, openInApp, type OpenInChoice } from '@shared/open-in'
+import { yourTerminalFirst } from '@shared/terminals'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api, reportErrors } from '@/lib/api'
 import { useCommandContext } from '@/lib/commands'
@@ -72,13 +73,17 @@ export function AppRow({
   )
 }
 
-/** The apps, those you've opened folders in lately first, then editors, Finder and terminals. */
+/**
+ * The apps, those you've opened folders in lately first, then editors, Finder and terminals, yours
+ * (Settings → Terminal) first of those.
+ */
 export function useRanked(query: string): OpenInChoice[] | null {
   const apps = useOpenInApps()
+  const terminal = useStore((s) => s.settings?.terminal ?? null)
   const rank = usePickRank()
   if (!apps) return null
   const text = (app: OpenInChoice) => `${app.name}\n${openInApp(app.id)?.keywords ?? ''}`
-  return fuzzySort(apps, query, text, (app) => rank(pickKey.openIn(app.id)))
+  return fuzzySort(yourTerminalFirst(apps, terminal), query, text, (app) => rank(pickKey.openIn(app.id)))
 }
 
 /** ⌘K's "Open folder in…": the chat's folder in an editor, Finder or a terminal on this Mac. */

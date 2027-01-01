@@ -2172,9 +2172,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     30,000 characters, not starting with `/`); **Codex**'s app, `codex://new?prompt=…&path=…`;
     **Claude**, `claude://claude.ai/new?q=…` with the desktop app, else `claude.ai/new?q=…`;
     **ChatGPT**, `chatgpt.com/?q=…`; **T3 Code**, which has no prompt link yet, so the handoff is
-    copied and `t3code://app` opens it; and **claude or codex in Ghostty**, a new Ghostty window
-    in the chat's folder running the CLI. Only apps on this Mac are listed (an app handling its
-    link, or Ghostty plus the CLI), the one you used last first.
+    copied and `t3code://app` opens it; and **claude or codex in your terminal** (Settings →
+    Terminal, below), in the chat's folder running the CLI. Only apps on this Mac are listed (an
+    app handling its link, or the CLI), the one you used last first.
   - **A summary by default:** the summary model's (6.7), whose prompt is already written for
     "someone who never saw it, a person or another model" to pick up from, then your last message
     word for word. ⌘↩ offers **the whole chat**: Claude Code, Codex and the terminals get a
@@ -2183,8 +2183,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     since a whole chat won't fit a link; Claude and ChatGPT get it in the link when it fits.
   - **Ready to send, never sent:** each app gets it typed in, or on the clipboard when it's too
     long for a link or the app has none, and opens empty for you to paste; a toast says which. A
-    CLI would send its first argument at once, so Ghostty's get it copied too.
-  - **The folder goes where the app takes one** (Claude Code, Codex, Ghostty, home without one).
+    CLI would send its first argument at once, so the terminal's get it copied too.
+  - **The folder goes where the app takes one** (Claude Code, Codex, the terminal, home without
+    one).
   - **From ⌘K's "Continue on…"** once the chat has a message, and the sidebar row's ⋯ menu.
     There's no header chat menu, so it isn't there. No default shortcut.
 - **Open folder in…** (Liam: "shouldn't I be able to 'open in vscode' from ⌘K?",
@@ -2195,9 +2196,8 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     and older builds too), else where they usually are when Spotlight's indexing is off, asked
     again after a minute. Each shows its own icon, QuickLook's thumbnail of it (`app.getFileIcon` gives every app
     the same generic one).
-  - **How each opens it:** `open -b` for most; Finder through `shell.openPath`; Ghostty as a new
-    instance (its own Dock icon) with `--working-directory`, since a running one ignores what it's
-    given, as Continue on… does; Warp by its `warp://action/new_tab` link. Main checks it's a full
+  - **How each opens it:** `open -b` for most; Finder through `shell.openPath`; a terminal as
+    Your terminal (below) says, in a tab where it can. Main checks it's a full
     path to a folder that isn't a package first: a terminal given a script runs it, and Finder
     given `Tool.app`, a folder to `stat`, launches it.
   - **In ⌘K two ways:** "Open folder in…" (shown as "Open mangle in…") lists them, the ones you've
@@ -2206,6 +2206,23 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     every editor. They come above the commands when the search starts with "open", and below
     them otherwise, so "code" still puts Copy code block first.
   - **No default shortcuts.** Each is a pick in ⌘K; "Open folder in…" can have one in Settings.
+- **Your terminal** (Liam, 29 December 2026; `shared/terminals.ts`, `openInTerminal` in
+  `main/platform/mac.ts`). Settings → General → Terminal, below Editor, lists the terminals on
+  this Mac (Terminal, iTerm, Ghostty, Warp). Until you pick one it's the first you have, Ghostty
+  first, as Continue on… only offered Ghostty before.
+  - **What uses it:** Continue on…'s "claude in …" and "codex in …", and ⌘K's Open folder in…,
+    which keeps every terminal but lists yours first of them, so "open in terminal" leads with it.
+  - **A tab when it's open:** Ghostty 1.4's AppleScript `new tab` with an `initial working
+    directory` and `command`; iTerm's `create tab with default profile`, then `write text` with
+    `cd '<folder>' && '<cli>'`; Warp's `warp://action/new_tab` link. Terminal has no tab command,
+    so `do script` opens a window (into the one it opens as it starts, when it wasn't running, so
+    there aren't two). A closed Ghostty still opens as a new copy with `--working-directory`, and
+    a closed iTerm or Terminal given only a folder opens with `open -b`, neither needing a script.
+  - **macOS asks first** ("pockagent wants to control Ghostty", Automation), once per terminal.
+    Told no, or with Ghostty's `macos-applescript` off, Ghostty opens a new copy as before; iTerm
+    and Terminal say where to allow it, since there's no other way to run a command in them.
+  - **Warp runs nothing:** its link can't take a command, so with Warp picked, claude and codex
+    open in the next terminal you have, named as such in Continue on… ("claude in Ghostty").
 - **More for a linked folder in ⌘K** (Liam picked all four of the ideas offered):
   - **Copy folder path**, the full path.
   - **New chat in folder** ("New chat in liamo.co", the project's name when it's the project's
