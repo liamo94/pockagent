@@ -139,6 +139,11 @@ sends a message in the chat as itself ("#642's checks finished, and Tests failed
 to carry on when this was done: fix it, then merge."). That message starts an ordinary new turn,
 so the loop picks up with the result in context.
 
+The wake-up has to be about the right thing. The model calls the tool right after pushing, and
+GitHub can take a moment to show the push; until it does, it lists the last commit's checks, already
+finished. Judged then, the model would be woken at once with an old answer it takes as new. So the
+wait is pinned to the commit just pushed, and waits for GitHub to show it first.
+
 It's the same loop with a new caller. Normally only you start a turn. Here the app does, on the
 model's behalf, so a turn can follow a turn with hours between and nobody typing. The model has
 no clock and no way to be woken; a harness that can wake it is what turns one long reply into a

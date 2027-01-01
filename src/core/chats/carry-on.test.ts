@@ -1,7 +1,14 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { PullRequestCheck } from '@shared/github'
 import type { CarryOn } from '@shared/waiting'
-import { CarryOnWatch, CHECKS_GIVE_UP_MS, judgeChecks, NO_CHECKS_WAIT_MS, type CarryOnGitHub } from './carry-on'
+import {
+  CarryOnWatch,
+  CHECKS_GIVE_UP_MS,
+  HEAD_WAIT_MS,
+  judgeChecks,
+  NO_CHECKS_WAIT_MS,
+  type CarryOnGitHub,
+} from './carry-on'
 
 const check = (name: string, bucket: PullRequestCheck['bucket']): PullRequestCheck => ({
   name,
@@ -58,6 +65,8 @@ describe('judgeChecks', () => {
   })
 })
 
+const open = (head = 'abc1234def'): { state: 'OPEN'; head: string } => ({ state: 'OPEN', head })
+
 function watchWith({
   busy = () => false,
   send = vi.fn(async () => {}),
@@ -72,7 +81,7 @@ function watchWith({
   const failed = vi.fn()
   const changed = vi.fn()
   const watch = new CarryOnWatch({
-    gh: gh ?? { state: async () => ({ ok: true, value: 'OPEN' }), checks: async () => ({ ok: true, value: [] }) },
+    gh: gh ?? { view: async () => ({ ok: true, value: open() }), checks: async () => ({ ok: true, value: [] }) },
     load: () => saved,
     save: (list) => (saved = list),
     changed,
@@ -117,7 +126,7 @@ describe('CarryOnWatch', () => {
   it('waits on checks, saying what it heard, and carries on with the result', async () => {
     let checks = [check('Tests', 'pending')]
     const gh: CarryOnGitHub = {
-      state: async () => ({ ok: true, value: 'OPEN' }),
+      view: async () => ({ ok: true, value: open() }),
       checks: async () => ({ ok: true, value: checks }),
     }
     const { watch, send, list } = watchWith({ gh })
@@ -134,7 +143,7 @@ describe('CarryOnWatch', () => {
 
   it('keeps waiting when GitHub can’t be asked', async () => {
     const gh: CarryOnGitHub = {
-      state: async () => ({ ok: false, problem: 'slow', message: 'timed out' }),
+      view: async () => ({ ok: false, problem: 'slow', message: 'timed out' }),
       checks: async () => ({ ok: true, value: [] }),
     }
     const { watch, send, list } = watchWith({ gh })
@@ -177,6 +186,105 @@ describe('CarryOnWatch', () => {
     await refused.watch.tick()
     expect(refused.failed).toHaveBeenCalledWith('c1', 'Past your spending limit.')
     expect(refused.list()).toEqual([])
+  })
+
+  it('waits for GitHub to show the commit pushed, not the old one’s finished checks', async () => {
+    let head = 'old0000aaa'
+    let checks = [check('Tests', 'pass')]
+    const gh: CarryOnGitHub = {
+      view: async () => ({ ok: true, value: open(head) }),
+      checks: async () => ({ ok: true, value: checks }),
+    }
+    const { watch, send, list, later } = watchWith({ gh })
+    watch.ask('c1', { ...onChecks().on, head: 'new1111bbb' }, 'merge it.')
+    await watch.tick()
+    expect(send).not.toHaveBeenCalled()
+    expect(list()[0]!.said).toBe('Waiting for GitHub to show new1111, the commit pushed.')
+    // Shown a minute later, with no checks yet: they get their couple of minutes from then.
+    later(60_000)
+    head = 'new1111bbb'
+    checks = []
+    await watch.tick()
+    later(NO_CHECKS_WAIT_MS - 1)
+    await watch.tick()
+    expect(send).not.toHaveBeenCalled()
+    checks = [check('Tests', 'pass')]
+    await watch.tick()
+    expect(send).toHaveBeenCalledWith(
+      'c1',
+      '#7’s checks all passed. You asked to carry on when this was done: merge it.',
+    )
+
+    // Never shown: it carries on after a while, saying so.
+    const never = watchWith({ gh: { ...gh, view: async () => ({ ok: true, value: open('old0000aaa') }) } })
+    never.watch.ask('c1', { ...onChecks().on, head: 'new1111bbb' }, 'merge it.')
+    never.later(HEAD_WAIT_MS)
+    await never.watch.tick()
+    expect(never.send).toHaveBeenCalledWith(
+      'c1',
+      expect.stringMatching(/^GitHub shows #7 at old0000, not new1111 .* Was it pushed\?/),
+    )
+  })
+
+  it('doesn’t send a wait stopped, or sent, while GitHub was asked', async () => {
+    // GitHub answers when `answer` is called: a pass waits on it meanwhile.
+    const slowGitHub = (): { gh: CarryOnGitHub; answer: () => void } => {
+      let answer = (): void => {}
+      const answered = new Promise<void>((done) => (answer = done))
+      const gh: CarryOnGitHub = {
+        view: async () => {
+          await answered
+          return { ok: true, value: open() }
+        },
+        checks: async () => ({ ok: true, value: [check('Tests', 'pass')] }),
+      }
+      return { gh, answer }
+    }
+    const stopped = slowGitHub()
+    const { watch, send } = watchWith({ gh: stopped.gh })
+    watch.ask('c1', onChecks().on, 'merge it.')
+    const pass = watch.tick()
+    watch.cancel('c1')
+    stopped.answer()
+    await pass
+    expect(send).not.toHaveBeenCalled()
+
+    // Ready in one chat and freed while a pass asks GitHub about another: sent once.
+    const freed = slowGitHub()
+    let busy = true
+    const sent = vi.fn<(id: string, text: string) => Promise<void>>(async () => {})
+    const twice = watchWith({ gh: freed.gh, busy: () => busy, send: sent })
+    twice.watch.ask('c1', { kind: 'time', minutes: 1 }, 'go on.')
+    twice.later(60_000)
+    await twice.watch.tick()
+    twice.watch.ask('c2', onChecks().on, 'merge it.')
+    busy = false
+    const slow = twice.watch.tick()
+    await twice.watch.free('c1')
+    freed.answer()
+    await slow
+    expect(sent.mock.calls.filter(([id]) => id === 'c1')).toHaveLength(1)
+  })
+
+  it('tries again each minute when the chat can’t start a reply, saying so once', async () => {
+    let refuse = true
+    const send = vi.fn(async () => {
+      if (refuse)
+        throw Object.assign(new Error('Updating the branch, so nothing starts here till it’s done.'), {
+          notStarted: true,
+        })
+    })
+    const { watch, list, later, failed } = watchWith({ send })
+    watch.ask('c1', { kind: 'time', minutes: 1 }, 'go on.')
+    later(60_000)
+    await watch.tick()
+    expect(list()[0]).toMatchObject({ ready: expect.stringMatching(/^The time you asked for is up/), stuck: true })
+    await watch.tick()
+    expect(failed).toHaveBeenCalledTimes(1)
+    refuse = false
+    await watch.tick()
+    expect(send).toHaveBeenCalledTimes(3)
+    expect(list()).toEqual([])
   })
 
   it('drops the wait of a chat that’s gone, and cancels by chat or id', async () => {

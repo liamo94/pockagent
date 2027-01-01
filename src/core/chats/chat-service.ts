@@ -379,7 +379,10 @@ export class ChatService {
     } = {},
   ): Promise<void> {
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const started = await this.mayStart(chatId, undefined, pass)
+    // Refused before anything's saved: `notStarted`, so pockagent's own message tries again later.
+    const started = await this.mayStart(chatId, undefined, pass).catch((error: Error) => {
+      throw Object.assign(error, { notStarted: true })
+    })
     try {
       if (alongside) (await this.mayStart(chatId, alongside))()
       await this.sendNow(chatId, text, attachments, {
@@ -1145,9 +1148,12 @@ export class ChatService {
     return this.runner.isRunning(chatId) || this.starting.has(chatId)
   }
 
-  /** A reply running or about to, or a summary: a message pockagent sends waits for it (Carry on when done). */
+  /**
+   * A reply running or about to, a summary, or a reply the Mac's sleep stopped that carries on when
+   * it wakes: a message pockagent sends waits for it (Carry on when done).
+   */
   busy(chatId: string): boolean {
-    return this.replyingOrStarting(chatId) || isBusy(this.statuses.get(chatId))
+    return this.replyingOrStarting(chatId) || isBusy(this.statuses.get(chatId)) || this.slept.includes(chatId)
   }
 
   /** The chat on screen and those with a reply running, which Keep chats (7.3) mustn't erase. */

@@ -341,6 +341,22 @@ export function mergeGitHub(ghPath: () => Promise<string | null>): MergeGitHub {
 }
 
 /**
+ * The commit a wait on a branch's checks is for (Carry on when done): the last push to it from this
+ * repo, when that's the newest news of the branch here, since GitHub may not show it yet. Null when
+ * the newest is a fetch, or no remote here tracks the branch: then GitHub's own head is the one.
+ */
+export async function lastPush(folder: string, branch: string): Promise<string | null> {
+  const remotes = (await runGit(folder, ['remote']).catch(() => '')).split('\n').filter(Boolean)
+  for (const remote of remotes) {
+    const ref = `refs/remotes/${remote}/${branch}`
+    const top = await runGit(folder, ['reflog', 'show', '-n1', '--format=%H%x09%gs', ref, '--']).catch(() => '')
+    const [hash, said] = top.trim().split('\t')
+    if (hash && said?.startsWith('update by push')) return hash
+  }
+  return null
+}
+
+/**
  * Whose `sha`, the new head of `branch` on GitHub, is, from the folder's side (group B review). git
  * logs each push in the remote-tracking branch's reflog as "update by push", and a fetch or pull
  * as something else, so the folder's own last push is the newest "update by push" entry:

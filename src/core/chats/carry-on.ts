@@ -15,6 +15,11 @@ import type { CarryOn } from '@shared/waiting'
 export const CARRY_ON_TICK_MS = 60_000
 /** Checks may take a minute to be listed after a push: none listed before this isn't "no checks". */
 export const NO_CHECKS_WAIT_MS = 2 * 60_000
+/**
+ * How long it waits for GitHub to show the commit the chat's folder pushed: usually seconds. Past
+ * this it carries on, saying GitHub shows another (never pushed, say, or someone pushed over it).
+ */
+export const HEAD_WAIT_MS = 10 * 60_000
 /** The longest it waits on checks: past this it carries on anyway, saying they're still running. */
 export const CHECKS_GIVE_UP_MS = 6 * 60 * 60_000
 /**
@@ -27,7 +32,11 @@ export const MAX_MINUTES = 240
 
 /** What GitHub says of a pull request, for a wait on its checks. */
 export interface CarryOnGitHub {
-  state(folder: string, repo: string, pr: number): Promise<GhAnswer<'OPEN' | 'MERGED' | 'CLOSED'>>
+  view(
+    folder: string,
+    repo: string,
+    pr: number,
+  ): Promise<GhAnswer<{ state: 'OPEN' | 'MERGED' | 'CLOSED'; head: string }>>
   checks(folder: string, repo: string, pr: number): Promise<GhAnswer<PullRequestCheck[]>>
 }
 
@@ -40,16 +49,20 @@ export interface CarryOnDeps {
   busy(chatId: string): boolean
   /** Whether the chat is still there (not deleted): a wait for one that's gone is dropped. */
   exists(chatId: string): Promise<boolean>
-  /** Sends pockagent's message in the chat, which starts the new turn. Rejects when it can't. */
+  /**
+   * Sends pockagent's message in the chat, which starts the new turn. Rejects when it can't, with
+   * `notStarted` when nothing was saved (the folder held, a spending limit), so it's tried again.
+   */
   send(chatId: string, text: string): Promise<void>
-  /** Sending failed (a spending limit, the folder busy): said where you'll see it. */
+  /** Sending failed: said where you'll see it, once for each reason. */
   failed(chatId: string, message: string): void
   now?: () => number
 }
 
 /** What carry_on_when_done asks for. */
 export type CarryOnAsk =
-  { kind: 'checks'; folder: string; repo: string; pr: number; url: string } | { kind: 'time'; minutes: number }
+  | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string }
+  | { kind: 'time'; minutes: number }
 
 /** Where a wait on checks is: still going, or the message to send. */
 export type ChecksVerdict = { kind: 'wait'; said: string } | { kind: 'done'; text: string }
@@ -70,7 +83,8 @@ export function judgeChecks(
   if (state === 'CLOSED') return done(`${pr} was closed.`)
   const running = checks.filter((c) => c.bucket === 'pending')
   if (!checks.length) {
-    if (now - wait.askedAt < NO_CHECKS_WAIT_MS) return { kind: 'wait', said: 'Waiting for its checks to start.' }
+    if (now - (wait.on.seenAt ?? wait.askedAt) < NO_CHECKS_WAIT_MS)
+      return { kind: 'wait', said: 'Waiting for its checks to start.' }
     return done(`No checks started on ${pr}.`)
   }
   if (running.length) {
@@ -114,7 +128,7 @@ export class CarryOnWatch {
     const on: CarryOn['on'] =
       ask.kind === 'time'
         ? { kind: 'time', at: now + Math.max(1, Math.min(MAX_MINUTES, Math.round(ask.minutes))) * 60_000 }
-        : { kind: 'checks', folder: ask.folder, repo: ask.repo, pr: ask.pr, url: ask.url }
+        : { kind: 'checks', folder: ask.folder, repo: ask.repo, pr: ask.pr, url: ask.url, head: ask.head }
     const wait: CarryOn = {
       id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       chatId,
@@ -141,7 +155,11 @@ export class CarryOnWatch {
     if (this.running) return
     this.running = true
     try {
-      for (const wait of this.deps.load()) await this.step(wait).catch(() => {})
+      // Each as it is now: one stopped, sent or replaced meanwhile is passed over.
+      for (const { id } of this.deps.load()) {
+        const wait = this.deps.load().find((w) => w.id === id)
+        if (wait) await this.step(wait).catch(() => {})
+      }
     } finally {
       this.running = false
     }
@@ -161,30 +179,61 @@ export class CarryOnWatch {
       return
     }
     const { folder, repo, pr } = wait.on
-    const [state, checks] = await Promise.all([
-      this.deps.gh.state(folder, repo, pr),
+    const [view, checks] = await Promise.all([
+      this.deps.gh.view(folder, repo, pr),
       this.deps.gh.checks(folder, repo, pr),
     ])
-    if (!state.ok || !checks.ok) {
-      const { message } = !state.ok ? state : (checks as Extract<typeof checks, { ok: false }>)
+    if (!view.ok || !checks.ok) {
+      const { message } = !view.ok ? view : (checks as Extract<typeof checks, { ok: false }>)
       return this.update(wait.id, { said: `Couldn’t ask GitHub (${message}). It tries again in a minute.` })
     }
-    const verdict = judgeChecks(wait as CarryOn & { on: { kind: 'checks' } }, state.value, checks.value, this.now())
+    const { state, head } = view.value
+    let on = wait.on
+    // The checks GitHub lists are its head's: until that's the commit pushed, they're the old one's.
+    if (state === 'OPEN' && on.head && head !== on.head) {
+      const ours = on.head.slice(0, 7)
+      if (this.now() - wait.askedAt < HEAD_WAIT_MS)
+        return this.update(wait.id, { said: `Waiting for GitHub to show ${ours}, the commit pushed.` })
+      return this.fire(
+        wait,
+        carryOnText(
+          wait,
+          `GitHub shows #${pr} at ${head.slice(0, 7)}, not ${ours} from this chat’s folder, so its checks weren’t waited on. Was it pushed?`,
+        ),
+      )
+    }
+    if (state === 'OPEN' && on.seenAt === undefined) {
+      on = { ...on, seenAt: this.now() }
+      this.update(wait.id, { on })
+    }
+    const verdict = judgeChecks({ ...wait, on }, state, checks.value, this.now())
     if (verdict.kind === 'wait') return this.update(wait.id, { said: verdict.said })
     await this.fire(wait, verdict.text)
   }
 
-  /** Sends the message, or keeps it for when the chat is free. */
+  /**
+   * Sends the message, or keeps it for when the chat is free. Only while the wait is still there:
+   * stopped, marked done or sent while GitHub was asked, it isn't sent.
+   */
   private async fire(wait: CarryOn, text: string): Promise<void> {
-    if (this.deps.busy(wait.chatId)) return this.update(wait.id, { ready: text })
+    const now = this.deps.load().find((w) => w.id === wait.id)
+    if (!now) return
+    if (this.deps.busy(wait.chatId)) return this.update(wait.id, { ready: text, stuck: undefined })
     // Gone before it's sent, so a second pass, or a new wait asked in the turn, isn't touched.
     this.put(this.deps.load().filter((w) => w.id !== wait.id))
     try {
       await this.deps.send(wait.chatId, text)
     } catch (error) {
-      // A message of yours started first: this one goes once its reply ends.
-      if (this.deps.busy(wait.chatId)) this.put([...this.deps.load(), { ...wait, ready: text }])
-      else this.deps.failed(wait.chatId, (error as Error).message)
+      const { message, notStarted } = error as Error & { notStarted?: boolean }
+      const said = `Couldn’t carry on yet: ${message.replace(/[.!]?$/, '.')} It tries again in a minute.`
+      // A message of yours started first: this one goes once its reply ends. One that couldn't
+      // start (the folder held while its branch updates, a spending limit) is tried each minute.
+      // Either way, not over a new wait asked meanwhile.
+      const retry = notStarted || this.deps.busy(wait.chatId)
+      if (retry && !this.deps.load().some((w) => w.chatId === wait.chatId))
+        this.put([...this.deps.load(), { ...now, ready: text, ...(notStarted && { said, stuck: true as const }) }])
+      // Told once a reason, not each minute the folder stays held.
+      if (!retry || (notStarted && now.said !== said)) this.deps.failed(wait.chatId, message)
     }
   }
 

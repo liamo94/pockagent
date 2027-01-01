@@ -119,6 +119,7 @@ export const chatsApi = ({
   tidy,
   emit,
   merges,
+  carryOns,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -329,14 +330,18 @@ export const chatsApi = ({
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
   restore: (chatId) => chats.restoreChat(chatId),
+  // Done: the model's wait to carry on goes too (Liam). A merge still merges.
   archive: async (chatId) => {
     await store.setArchived(chatId, true)
+    carryOns.cancel(chatId)
     tidy.soon()
   },
   unarchive: (chatId) => store.setArchived(chatId, false),
   setArchived: async (chatIds, archived) => {
     await store.setArchivedMany(chatIds, archived)
-    if (archived) tidy.soon()
+    if (!archived) return
+    for (const chatId of chatIds) carryOns.cancel(chatId)
+    tidy.soon()
   },
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),

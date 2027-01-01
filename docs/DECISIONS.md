@@ -3749,8 +3749,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             Changelog failed"), the top says "Waiting for #605 to merge first" while the one below
             is still to merge, and a layer left waiting when its top ended on its own counts as
             asked.
-          - **Stop waiting**, on the row's menu and in ⌘K, cancels what it waits on, as the card's
-            Cancel does. When a merge ends, nothing new happens (Liam): the transcript's line and
+          - **Stop waiting**, on the row's menu and in ⌘K, cancels what the row shows (Liam): the
+            model's own wait when it shows that, else the merges, as the card's Cancel does. Mark
+            done cancels the model's wait too, by hand or by `mark_done`, but not a merge, which
+            still merges. When a merge ends, nothing new happens (Liam): the transcript's line and
             the notification, as before, and no new turn. A wait the model asks for (Carry on when
             done) is what starts a new turn.
         - **Carry on when done** (31 December 2026, `carry_on_when_done` in
@@ -3762,23 +3764,33 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           with Stop waiting.
           - **Done** is every check that started finished (passed, failed, skipped or cancelled),
             none started in two minutes, the pull request merged or closed, or six hours of checks
-            still running. pockagent looks every minute (`CARRY_ON_TICK_MS`) and at launch, so a
-            timer that came due while it was closed goes at once. Waits are in state.json
-            (`carryOns`), one a chat: a new call replaces the old.
+            still running. The checks are the ones on the commit it was asked for: the folder's last
+            push to the branch, when that's newer than any fetch (`lastPush`), else GitHub's head
+            then. GitHub can take a moment to show a push, and until it does it lists the old
+            commit's finished checks, so it waits up to ten minutes for it (`HEAD_WAIT_MS`), then
+            carries on saying GitHub shows another; the two minutes for checks to start count from
+            when it's shown. pockagent looks every minute (`CARRY_ON_TICK_MS`), at launch and on
+            waking, so a timer that came due while it was closed or asleep goes at once. Waits are
+            in state.json (`carryOns`), one a chat: a new call replaces the old.
           - **The new turn** is pockagent's message ("#642’s checks finished, and Tests failed
             (link). You asked to carry on when this was done: …"), a text part `by: 'pockagent'`
             with `woke`, labelled From pockagent, with an ordinary reply (retried and undone as any,
             `byPockagent` false). A reply's own notification says when it's done, so there's no
             second one.
-          - **A busy chat goes first.** Settled while a reply or summary runs, the message is kept
-            (`ready`, "Carries on after this reply") and sent 1.5 s after the chat is free
-            (`CARRY_ON_FREE_MS`), so a message of yours queued in the composer goes first; if yours
-            started anyway, it waits for that reply too. A send refused for another reason (a
-            spending limit) is a toast, and the wait goes.
+          - **A busy chat goes first.** Settled while a reply or summary runs, or a reply the Mac's
+            sleep stopped that carries on when it wakes, the message is kept (`ready`, "Carries on
+            after this reply") and sent 1.5 s after the chat is free (`CARRY_ON_FREE_MS`), so a
+            message of yours queued in the composer goes first; if yours started anyway, it waits
+            for that reply too. A send refused before anything was saved (the folder held while its
+            branch updates, a spending limit: `notStarted`) is kept too, "Carries on once it can",
+            tried each minute, with one toast. Any other failure is a toast, and the wait goes. Each
+            wait is read again just before it's sent, so one stopped, replaced or already sent while
+            GitHub was asked isn't.
           - **Asking first:** none, as for `merge_when_green`, except after the reply read outside
             text (`asksAfterOutside`), since a page could ask for a turn later that nobody watches.
-            Not in a temporary chat. Waiting on a shell command was left out (Liam): pockagent would
-            run it outside the harness's own permission rules, again and again.
+            Not in a temporary chat; a chat with no project gets the timer only, with no word of
+            pull requests. Waiting on a shell command was left out (Liam): pockagent would run it
+            outside the harness's own permission rules, again and again.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

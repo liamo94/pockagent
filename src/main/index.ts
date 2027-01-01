@@ -58,7 +58,7 @@ import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/f
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch } from '@core/chats/carry-on'
 import { isBusy } from '@shared/chat-status'
-import { mergeGitHub } from '@core/folders/merge-github'
+import { lastPush, mergeGitHub } from '@core/folders/merge-github'
 import {
   askGh,
   branchPullRequestAnswer,
@@ -737,6 +737,8 @@ async function start(): Promise<void> {
   // Carry on when done: made once the chats are, as it sends in them; a status change before then
   // has nothing to free.
   let carryOns: CarryOnWatch | null = null
+  /** Ready waits about to go as their chat frees (`CARRY_ON_FREE_MS`): cleared at quit. */
+  const freeTimers = new Set<ReturnType<typeof setTimeout>>()
 
   const folderHolds = new FolderHolds()
   const chats = new ChatService({
@@ -774,7 +776,10 @@ async function start(): Promise<void> {
           search: (query) => store.search(query),
           setArchived: async (id, done) => {
             await store.setArchived(id, done)
-            if (done) tidy.soon()
+            if (!done) return
+            // As Mark done by hand: the chat's wait to carry on goes, its merges don't.
+            carryOns?.cancel(id)
+            tidy.soon()
           },
           setTitle: async (id, title) => void (await store.updateChat(id, { title, titleSource: 'user' })),
           summarise: (id): Promise<string> => chats.summarise(id),
@@ -830,7 +835,10 @@ async function start(): Promise<void> {
             }
             const { folder, repo, number } = await chatPullRequest(chatId, ask.pr, 'wait on its checks')
             const url = `https://github.com/${repo}/pull/${number}`
-            carryOns.ask(chatId, { kind: 'checks', folder, repo, pr: number, url }, then)
+            // The commit it waits on: one just pushed, which GitHub may not show yet, else GitHub's.
+            const view = await mergeGh.view(folder, repo, number)
+            const head = view.ok ? ((await lastPush(folder, view.value.branch)) ?? view.value.head) : undefined
+            carryOns.ask(chatId, { kind: 'checks', folder, repo, pr: number, url, head }, then)
             return `once #${number}’s checks finish (${url})`
           },
           cancelCarryOn: (chatId) => !!carryOns?.cancel(chatId),
@@ -897,8 +905,13 @@ async function start(): Promise<void> {
       // A wait that settled while a reply ran goes once it ends, after a moment, so a message of
       // yours queued in the composer goes first.
       for (const wait of carryOns?.list() ?? [])
-        if (wait.ready && !isBusy(statuses[wait.chatId]))
-          setTimeout(() => void carryOns?.free(wait.chatId).catch(() => {}), CARRY_ON_FREE_MS)
+        if (wait.ready && !isBusy(statuses[wait.chatId])) {
+          const timer = setTimeout(() => {
+            freeTimers.delete(timer)
+            void carryOns?.free(wait.chatId).catch(() => {})
+          }, CARRY_ON_FREE_MS)
+          freeTimers.add(timer)
+        }
     },
     // How many background tasks are running, beside the menu bar icon (9.14).
     onTasksChanged: () => {
@@ -1107,9 +1120,9 @@ async function start(): Promise<void> {
   const mergeGh = mergeGitHub(ghPath)
   const carryOnWatch = new CarryOnWatch({
     gh: {
-      state: async (folder, repo, pr) => {
+      view: async (folder, repo, pr) => {
         const view = await mergeGh.view(folder, repo, pr)
-        return view.ok ? { ok: true, value: view.value.state } : view
+        return view.ok ? { ok: true, value: { state: view.value.state, head: view.value.head } } : view
       },
       checks: (folder, repo, pr) => mergeGh.checks(folder, repo, pr),
     },
@@ -1140,6 +1153,7 @@ async function start(): Promise<void> {
       void whenOnline().then(() => {
         void prWatch.shown().catch(() => {})
         void merges.tick().catch(() => {})
+        void carryOns?.tick().catch(() => {})
       }),
   )
 
@@ -1627,6 +1641,7 @@ async function start(): Promise<void> {
     clearInterval(prTimer)
     clearInterval(mergeTimer)
     clearInterval(carryOnTimer)
+    for (const timer of freeTimers) clearTimeout(timer)
     tidy.stop()
     clearInterval(scheduleTimer)
     backups.stop()

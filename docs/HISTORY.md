@@ -2225,3 +2225,8 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   the chat shows Waiting, and pockagent's own message starts the next turn with the result
   (`core/chats/carry-on.ts`, waits in state.json). One that settles mid-reply waits for it, a
   queued message of yours first. Concept page: agent loop. #643
+- **Fresh review, before merging.** It found seven bugs and four nits, all fixed in both: merges
+  that need a person but didn't say so (a restack by hand, GitHub refusing), a chain's stuck layer
+  hidden behind its top, a checks wait judging the commit before a push, a wait sent after Stop
+  waiting, Stop waiting cancelling merges along with the model's wait, a held folder dropping the
+  wait, and Mark done leaving it (Liam: Mark done cancels it). #642 #643

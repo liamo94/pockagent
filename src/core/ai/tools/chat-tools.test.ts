@@ -582,6 +582,15 @@ describe('carry_on_when_done', () => {
     expect(await run({ cancel: true })).toBe('No wait was set.')
   })
 
+  it('offers only the timer in a chat with no project', async () => {
+    const { tools, run } = withWaits(chat({ id: 'here', folder: null }))
+    expect(tools.carry_on_when_done!.description).not.toMatch(/pull request/)
+    const schema = jsonSchemaOf(tools.carry_on_when_done!) as { properties: object }
+    expect(Object.keys(schema.properties)).toEqual(['minutes', 'then', 'cancel'])
+    await expect(run({ then: 'check again.' })).rejects.toThrow(/Give `minutes`/)
+    expect(await run({ minutes: 5 })).toMatch(/in 5 minutes/)
+  })
+
   it('isn’t offered to a temporary chat, nor without the watcher', () => {
     expect(Object.keys(withWaits(chat({ id: 'here', temporary: true })).tools)).not.toContain('carry_on_when_done')
     expect(Object.keys(setup().tools)).not.toContain('carry_on_when_done')

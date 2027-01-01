@@ -10,7 +10,10 @@ export function useChatWait(chatId: string | null | undefined): ChatWait | null 
   return useMemo(() => (chatId ? chatWait(chatId, merges, carryOns) : null), [chatId, merges, carryOns])
 }
 
-/** Stop waiting, from the row's menu and ⌘K: cancels what the chat waits on, as the merge card's Cancel does. */
+/**
+ * Stop waiting, from the row's menu and ⌘K: cancels what the row shows, the model's own wait or
+ * else the merges, as the merge card's Cancel does.
+ */
 export function stopChatWait(chatId: string): void {
   const { merges, carryOns } = useStore.getState()
   const wait = chatWait(chatId, merges, carryOns)

@@ -607,25 +607,43 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
   })
 
   type CarryOnInput = { pr?: number; minutes?: number; then?: string; cancel?: boolean }
+  // With no project there's no pull request to wait on: only the timer is offered.
+  const onPr = !!chat.folder
+  const carryOnFields = z.object({
+    minutes: z
+      .number()
+      .int()
+      .min(1)
+      .max(240)
+      .optional()
+      .describe(onPr ? 'Wait this many minutes instead of on checks.' : 'How many minutes to wait.'),
+    then: z.string().optional().describe('What you’ll do when it’s done, as a note to yourself.'),
+    cancel: z.boolean().optional().describe('True stops the wait this chat has.'),
+  })
   const carryOn = defineTool({
     name: CARRY_ON_TOOL,
-    description:
-      'Has pockagent start a new turn in this chat later, so you can end this reply instead of waiting: once a ' +
-      'pull request’s checks finish (give `pr`, or leave it out for this branch’s), or after `minutes` (1 to ' +
-      '240). Use it rather than polling CI or sleeping in a shell command. Call it, tell the user what you’re ' +
-      'waiting for, then end your reply without checking again: pockagent sends a message with the result ' +
-      '(which checks passed or failed, with links) and what you wrote in `then`. One wait a chat: a new call ' +
-      'replaces it, and `cancel` stops it.',
+    description: onPr
+      ? 'Has pockagent start a new turn in this chat later, so you can end this reply instead of waiting: once a ' +
+        'pull request’s checks finish (give `pr`, or leave it out for this branch’s), or after `minutes` (1 to ' +
+        '240). Use it rather than polling CI or sleeping in a shell command. Call it, tell the user what you’re ' +
+        'waiting for, then end your reply without checking again: pockagent sends a message with the result ' +
+        '(which checks passed or failed, with links) and what you wrote in `then`. One wait a chat: a new call ' +
+        'replaces it, and `cancel` stops it.'
+      : 'Has pockagent start a new turn in this chat after `minutes` (1 to 240), so you can end this reply ' +
+        'instead of waiting. Use it rather than sleeping in a shell command. Call it, tell the user when you’ll ' +
+        'carry on, then end your reply: pockagent sends a message then, with what you wrote in `then`. One wait ' +
+        'a chat: a new call replaces it, and `cancel` stops it.',
     forPeople: {
       title: 'Carry on when done',
-      about: 'Starts a new turn once a pull request’s checks finish, or after a few minutes',
+      about: onPr
+        ? 'Starts a new turn once a pull request’s checks finish, or after a few minutes'
+        : 'Starts a new turn after a few minutes',
     },
-    inputSchema: z.object({
-      pr: z.number().int().positive().optional().describe('The pull request whose checks to wait for.'),
-      minutes: z.number().int().min(1).max(240).optional().describe('Wait this many minutes instead of on checks.'),
-      then: z.string().optional().describe('What you’ll do when it’s done, as a note to yourself.'),
-      cancel: z.boolean().optional().describe('True stops the wait this chat has.'),
-    }),
+    inputSchema: onPr
+      ? carryOnFields.extend({
+          pr: z.number().int().positive().optional().describe('The pull request whose checks to wait for.'),
+        })
+      : carryOnFields,
     needsApproval: false,
     // A page or file could ask for a turn later, unwatched: after outside text, the user is asked.
     asksAfterOutside: true,
@@ -633,6 +651,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     execute: async ({ pr, minutes, then, cancel }: CarryOnInput) => {
       if (cancel)
         return deps.cancelCarryOn!(chat.id) ? 'Stopped: this chat won’t carry on by itself.' : 'No wait was set.'
+      if (!onPr && minutes === undefined) throw new Error('Give `minutes`: this chat has no pull request to wait on.')
       const what = await deps.carryOnWhenDone!(chat.id, minutes !== undefined ? { minutes } : { pr }, then ?? '')
       return `pockagent will send a message in this chat ${what}, which starts a new turn. Tell the user, and end your reply now without checking on it.`
     },

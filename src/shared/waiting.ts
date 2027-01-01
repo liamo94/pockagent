@@ -36,8 +36,14 @@ export interface CarryOn {
   askedAt: number
   /** What the model will do then, in its words: sent back to it with the result. */
   then: string
-  /** What it waits on. */
-  on: { kind: 'checks'; folder: string; repo: string; pr: number; url: string } | { kind: 'time'; at: number }
+  /**
+   * What it waits on. Checks are the ones on `head`, the commit the chat's folder last pushed to
+   * the branch when it was asked, so a push GitHub hasn't shown yet isn't judged by the old
+   * commit's finished checks. `seenAt`: when GitHub first showed it.
+   */
+  on:
+    | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string; seenAt?: number }
+    | { kind: 'time'; at: number }
   /** What it last heard, for the tooltip: "Waiting for Checks (Linux).". */
   said: string
   /**
@@ -45,6 +51,8 @@ export interface CarryOn {
    * sent once the chat is free.
    */
   ready?: string
+  /** Ready, but the chat couldn't start a reply (its folder held, a spending limit): tried each minute. */
+  stuck?: true
 }
 
 /**
@@ -91,7 +99,7 @@ export function chatWait(chatId: string, merges: MergeRequest[], carryOns: Carry
 
 /** "Waiting on #642’s checks", "Carries on at 14:32". */
 function carryOnLabel(carryOn: CarryOn): string {
-  if (carryOn.ready) return 'Carries on after this reply'
+  if (carryOn.ready) return carryOn.stuck ? 'Carries on once it can' : 'Carries on after this reply'
   if (carryOn.on.kind === 'checks') return `Waiting on #${carryOn.on.pr}’s checks`
   return `Carries on at ${dateFormat(locale(), { hour: 'numeric', minute: '2-digit' }).format(carryOn.on.at)}`
 }

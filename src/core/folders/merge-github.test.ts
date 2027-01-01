@@ -3,7 +3,7 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { mergeGitHub, pushedFrom } from './merge-github'
+import { lastPush, mergeGitHub, pushedFrom } from './merge-github'
 
 /**
  * A fake `gh` that answers by what it's asked: each case is a pattern its arguments match and what
@@ -311,6 +311,16 @@ describe('pushedFrom', () => {
     expect(await pushedFrom(tree, 'fix', b)).toBe('pushed')
     // The folder saw an "update by push", but not one of its own.
     expect(await pushedFrom(mine, 'fix', b)).toBe('not')
+  })
+
+  it('gives the last push for Carry on when done, unless a fetch came since', async () => {
+    const { mine, theirs, a2 } = repos()
+    expect(await lastPush(mine, 'fix')).toBe(a2)
+    expect(await lastPush(mine, 'other')).toBeNull()
+    commit(theirs, 'c')
+    git(theirs, 'push', '-q')
+    git(mine, 'fetch', '-q')
+    expect(await lastPush(mine, 'fix')).toBeNull()
   })
 
   it('can’t tell in a single-branch clone, whose pushes aren’t tracked', async () => {
