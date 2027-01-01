@@ -71,6 +71,12 @@ export type AgentEvent =
   | { type: 'search-suggestions'; html: string }
   /** Your message from between steps went to the model, before this step (9.5). */
   | { type: 'steer'; text: string }
+  /**
+   * A harness's turn ended with commands still running in the background, and the reply waits for
+   * them (`on`: what they're called, shared/chat-status.ts; `subagent`: one is); null once a
+   * turn starts again.
+   */
+  | { type: 'waiting'; on: string | null; subagent?: true }
   | {
       type: 'tool-state'
       toolCallId: string

@@ -58,7 +58,7 @@ import { ChatRunner, type ReplyEnded } from './chat-runner'
 import { Compactor } from './compactor'
 import { StatusTracker } from './status-tracker'
 import { firstLine, Titler } from './titler'
-import { isBusy } from '@shared/chat-status'
+import { isBusy, type Activity } from '@shared/chat-status'
 
 interface Deps {
   store: ChatStore
@@ -289,9 +289,14 @@ export class ChatService {
     return async (request, signal, waiting) => {
       const { chatId } = request
       let asked = false
+      // A subagent left running in the background asked while the reply waits on it: it waits
+      // again once you've answered, rather than saying the card's tool runs.
+      let wasWaiting: Activity | undefined
       try {
         return await approve(request, signal, (again) => {
           asked = true
+          const was = this.statuses.get(chatId)
+          if (was?.type === 'replying' && was.activity?.type === 'waiting') wasWaiting = was.activity
           waitingIn.set(chatId, (waitingIn.get(chatId) ?? 0) + 1)
           waiting?.(again)
           // What's asking, in its card's words: a harness can ask before its call's row arrives.
@@ -305,7 +310,7 @@ export class ChatService {
           if (left > 0) waitingIn.set(chatId, left)
           else waitingIn.delete(chatId)
           if (left === 0 && this.statuses.get(chatId)?.type === 'replying') {
-            this.statuses.set(chatId, { type: 'replying' })
+            this.statuses.set(chatId, { type: 'replying', ...(wasWaiting && { activity: wasWaiting }) })
           }
         }
       }

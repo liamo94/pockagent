@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { statusLabel } from './chat-status'
+import { statusLabel, waitingOn } from './chat-status'
 
 describe('statusLabel', () => {
   it('says what a running reply is doing', () => {
@@ -32,5 +32,17 @@ describe('statusLabel', () => {
     expect(statusLabel(status, 10_000)).toBe('Rate limited. Retrying…')
     // Drawn once, it doesn't count.
     expect(statusLabel(status)).toBe('Rate limited. Retrying…')
+  })
+
+  it('says what a reply waits for while commands it left in the background run', () => {
+    expect(waitingOn([{ description: 'Run tests' }])).toBe('“Run tests”')
+    // A subagent can be one of them, so they're tasks, not commands.
+    expect(waitingOn([{ description: 'Run tests' }, { description: 'Review the diff' }])).toBe('2 background tasks')
+    // No name: its command line, shortened; neither: what it is.
+    expect(waitingOn([{ description: '', command: 'pnpm test' }])).toBe('“pnpm test”')
+    expect(waitingOn([{ description: '', command: 'x'.repeat(80) }])).toBe(`“${'x'.repeat(59)}…”`)
+    expect(waitingOn([{ description: ' ' }])).toBe('a background task')
+    const waiting = { type: 'waiting', on: '“Run tests”', messageId: 'm1' } as const
+    expect(statusLabel({ type: 'replying', activity: waiting })).toBe('Waiting for “Run tests” to finish…')
   })
 })

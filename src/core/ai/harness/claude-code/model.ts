@@ -79,6 +79,11 @@ export interface ClaudeRun {
    * after its final step is a turn of its own, so the reply reads on until the session ends.
    */
   steered?: () => boolean
+  /**
+   * Whether its last turn ended with commands still running in the background: the reply stays
+   * open, and the turn Claude Code starts when they end comes into it, so a result isn't the last.
+   */
+  waiting?: () => boolean
 }
 
 /**
@@ -363,6 +368,7 @@ export async function* toStreamParts(
     spentBefore?: number
     onSpent?: (total: number) => void
     steered?: () => boolean
+    waiting?: () => boolean
   },
 ): AsyncGenerator<LanguageModelV4StreamPart> {
   yield { type: 'stream-start', warnings: [] }
@@ -377,8 +383,11 @@ export async function* toStreamParts(
   let code: SDKAssistantMessage['error'] | undefined
   /** A result held back while a message you sent may still start a turn of its own. */
   let held: LanguageModelV4StreamPart | undefined
-  /** Tokens of the turns before, when a message you sent made more than one. */
-  const earlier: LanguageModelV4Usage[] = []
+  /**
+   * Each turn's own tokens, when a message you sent, or commands it left running in the
+   * background, made more than one: the reply's are their sum.
+   */
+  const turns: LanguageModelV4Usage[] = []
 
   for await (const message of messages) {
     if (work?.onSession && 'session_id' in message && message.session_id && message.session_id !== session) {
@@ -478,10 +487,11 @@ export async function* toStreamParts(
           yield { type: 'text-end', id: 'reply' }
         }
         work?.onSpent?.(message.total_cost_usd)
-        if (held?.type === 'finish') earlier.push(held.usage)
+        // This turn's own, not the finish held back, which already counts the turns before.
+        turns.push(usageOf(message.usage, message.modelUsage))
         const finish: LanguageModelV4StreamPart = {
           type: 'finish',
-          usage: addUsage([...earlier, usageOf(message.usage, message.modelUsage)]),
+          usage: addUsage(turns),
           // Your plan covers it, but Claude Code says what it would have cost at API prices.
           // A resumed session reports its running total (9.12): this run's share is what's new.
           providerMetadata: {
@@ -492,8 +502,9 @@ export async function* toStreamParts(
             raw: message.stop_reason ?? undefined,
           },
         }
-        // Something you sent went in: it may be a turn of its own still to come, so read to the end.
-        if (!work?.steered?.()) {
+        // Something you sent went in, or commands it left running in the background will start a
+        // turn when they end: more is to come, so read to the end.
+        if (!work?.steered?.() && !work?.waiting?.()) {
           yield finish
           return
         }
@@ -614,6 +625,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
             ...(work.spentBefore && { spentBefore: work.spentBefore }),
             ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),
             ...(run.steered && { steered: run.steered }),
+            ...(run.waiting && { waiting: run.waiting }),
           }
         : this.web && { ...(run.denied && { denied: run.denied }) },
     )

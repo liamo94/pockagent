@@ -16,9 +16,31 @@ and where to read more. Leave it out when a task only taught us about our own co
   ends it starts the next turn itself, with the result as the message. Who wakes the model is the
   harness, not the person.
 - **Only while the process lives.** The wait lives in the `claude` process, not in the model or
-  the saved session. pockagent closes that process when a reply ends, so the command dies and
-  nothing comes back. An app that wants the harness to wait for it has to keep the harness
-  running, which costs memory but no tokens.
+  the saved session. pockagent used to close that process when a reply ended, so the command died
+  and nothing came back. An app that wants the harness to wait for it has to keep the harness
+  running, which costs memory (about 40 MB) but no tokens. pockagent now keeps the reply open.
+- **A saved session has one writer.** A second `claude` resuming the same session while the first
+  still runs doesn't share it: both append to the same transcript, and the next resume followed
+  the first one's branch and lost the second's turn. The transcript is a tree, each line naming
+  its parent, not a log two programs can add to. So what the model "remembers" between turns is
+  whichever branch the next resume picks.
+- **A finished command's result goes into the next request, or starts one.** When a background
+  command ends mid-turn, Claude Code queues its result and adds it to the next request it makes,
+  after the next tool's result, so the model reads it within the same turn. If the model was
+  already writing its last words, no request is coming, so Claude Code starts a fresh turn with it
+  as soon as that one ends. The model sees the same note either way, and is never interrupted
+  mid-answer.
+- **A resumed session keeps the system prompt it started with.** Claude Code 2.1.352 saves the
+  system prompt in the session and sends that copy on every resume, whatever the new run asks
+  for. One likely reason is the prompt cache, where the system prompt comes first and any change
+  there costs the whole cache. The result is that what an app says to the model in the system
+  prompt is fixed at the chat's first message. Anything that changes later has to travel in the
+  messages.
+- **A subagent runs in the background unless asked not to.** Claude Code's Agent tool tells the
+  model "Agents run in the background by default", so a delegated task returns at once ("Async
+  agent launched") and its answer comes back as a notification, like a background command's. To
+  the model, starting a subagent and starting a background command are the same shape: fire, end
+  the turn, get woken.
 
 See [harnesses](concepts/harnesses.md) and
 [agent loop](concepts/agent-loop.md#carrying-on-across-turns).

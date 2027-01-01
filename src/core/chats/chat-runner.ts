@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import { needsYou, type Activity, type ChatStatus } from '@shared/chat-status'
+import { needsYou, waitingOn, type Activity, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
 import { answersKept } from '@shared/questions'
@@ -417,13 +417,19 @@ export class ChatRunner {
    * The Mac is going to sleep (12.26): stops each reply that's streaming, as Stop does, keeping what
    * it wrote and its finished tool calls, and saves it as stopped by sleep, rather than leaving the
    * connection to drop mid-reply and fail. One waiting for you (a tool's card, a sign-in) is left
-   * to wait: nothing's on the wire. Resolves to the chats it stopped, once they've saved (or after
+   * to wait: nothing's on the wire, as is one waiting for commands it left running in the
+   * background. Resolves to the chats it stopped, once they've saved (or after
    * `wait` ms).
    */
   async stopForSleep(wait = 2000): Promise<string[]> {
     const stopped: string[] = []
     for (const [chatId, run] of this.runs) {
-      if (needsYou(this.deps.statuses.get(chatId))) continue
+      const status = this.deps.statuses.get(chatId)
+      // Nor one waiting for commands it left running in the background: nothing is on the network
+      // meanwhile, and they carry on after the Mac wakes.
+      // Only commands: a subagent still calls its model, which the Mac's sleep would break off.
+      const quiet = status?.type === 'replying' && status.activity?.type === 'waiting' && !status.activity.subagent
+      if (needsYou(status) || quiet) continue
       run.slept = true
       run.controller.abort()
       stopped.push(chatId)
@@ -1527,6 +1533,14 @@ export class ChatRunner {
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       // A fork's code (15.11) is someone else's words: every reply there has read outside text.
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
+      // Its turn ended with commands still running in the background: the reply stays open for
+      // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
+      onWaiting: (commands) =>
+        onEvent({
+          type: 'waiting',
+          on: commands && waitingOn(commands),
+          ...(commands?.some((c) => c.agent) && { subagent: true as const }),
+        }),
       ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
@@ -1793,6 +1807,12 @@ export class ChatRunner {
       statuses.doing(chatId, activity)
     }
     const thinkingOrTool = (): Activity => [...running.values()].at(-1) ?? { type: 'thinking' }
+    // Waiting on commands it left running in the background. What the stream still brings from the
+    // turn before (it comes after the harness says it waits) doesn't say otherwise.
+    let waiting = false
+    const show = (activity: Activity): void => {
+      if (!waiting) doing(activity)
+    }
     return (event) => {
       if (event.type === 'sent') {
         reply.sent = event.reasoning
@@ -1801,6 +1821,14 @@ export class ChatRunner {
       if (event.type === 'step-usage') {
         reply.finished = reply.finished ? sumUsage(reply.finished, event.usage) : event.usage
         reply.written = ''
+        return
+      }
+      // Its turn ended with commands still running in the background, or a turn started again.
+      // Through `doing`, so what it does next says so even if it said the same before the wait.
+      if (event.type === 'waiting') {
+        waiting = !!event.on
+        const { on, subagent } = event
+        doing(on ? { type: 'waiting', on, messageId, ...(subagent && { subagent }) } : thinkingOrTool())
         return
       }
       if (event.type === 'retrying') {
@@ -1814,20 +1842,20 @@ export class ChatRunner {
         retrying = false
         statuses.set(chatId, { type: 'replying' })
       }
-      if (event.type === 'reasoning') doing({ type: 'thinking' })
-      else if (event.type === 'text') doing({ type: 'writing' })
+      if (event.type === 'reasoning') show({ type: 'thinking' })
+      else if (event.type === 'text') show({ type: 'writing' })
       else if (event.type === 'tool-call') {
         const { toolName: name, summary, provider } = event
         const tool: Activity = { type: 'tool', name, ...(summary && { summary }), ...(provider && { provider }) }
         // One that's over already (a search the provider ran, input that didn't fit) isn't running.
         if (event.state !== 'done' && event.state !== 'error') running.set(event.toolCallId, tool)
-        doing(thinkingOrTool())
+        show(thinkingOrTool())
       } else if (
         event.type === 'tool-state' &&
         (event.state === 'done' || event.state === 'error' || event.state === 'denied') &&
         running.delete(event.toolCallId)
       ) {
-        doing(thinkingOrTool())
+        show(thinkingOrTool())
       }
       // Anything else arriving ends a thought, which says how long it took (12.13).
       if (event.type !== 'reasoning') send(parts.endThought())

@@ -78,6 +78,7 @@ export function MessageParts({
   messageId,
   parts,
   streaming,
+  waiting = false,
   format,
   ending = null,
   onTryAgain,
@@ -89,6 +90,11 @@ export function MessageParts({
   messageId: string
   parts: MessagePart[]
   streaming: boolean
+  /**
+   * Its turn ended with commands still running in the background, which it waits for: nothing is
+   * going on in the reply, so no step line (the line under it says what it waits for).
+   */
+  waiting?: boolean
   /** A structured reply's shape: its text shows as one card (StructuredReply), after any thinking. */
   format?: ReplyFormat | null
   /** How the reply ended early, if it did: its unrun tool calls say why (12.23). */
@@ -217,7 +223,7 @@ export function MessageParts({
         {loose.map((picture) => (
           <KeptPicture key={picture.id} id={picture.id} name={picture.name.replace(/\.\w+$/, '')} />
         ))}
-        {streaming && tools.length > 0 && <StepLine parts={parts} />}
+        {streaming && !waiting && tools.length > 0 && <StepLine parts={parts} />}
         <Sources parts={parts} />
         <SearchSuggestions messageId={messageId} />
       </div>

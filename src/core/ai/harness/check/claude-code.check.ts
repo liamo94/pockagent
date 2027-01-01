@@ -416,7 +416,13 @@ describe.skipIf(!path)('Claude Code', () => {
 
   it('answers a side question (/btw) in a fork of the session, leaving the session as it was', async () => {
     const work = scratch('claude-aside')
-    const api = await serve([anthropicText('Noted.'), anthropicText('Kiwi.'), anthropicText('Carried on.')])
+    const api = await serve([
+      anthropicText('Noted.'),
+      // Its answer ends with its turn, which would stop a command left running: refused.
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 5', description: 'Look', run_in_background: true }),
+      anthropicText('Kiwi.'),
+      anthropicText('Carried on.'),
+    ])
     const sessions = (): string[] =>
       execFileSync('find', [folder, '-name', '*.jsonl', '-path', '*projects*'], { encoding: 'utf8' })
         .split('\n')
@@ -433,7 +439,7 @@ describe.skipIf(!path)('Claude Code', () => {
       }
       const result = streamText({
         model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
-        system: 'You are the harness check.',
+        system: aside ? 'You are the harness check, asked aside.' : 'You are the harness check.',
         prompt,
       })
       return result.text
@@ -442,7 +448,13 @@ describe.skipIf(!path)('Claude Code', () => {
     const saved = sessions()
     expect(await run('Which word was it?', true)).toBe('Kiwi.')
     expect(await run('Carry on.')).toBe('Carried on.')
-    const [, side, next] = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    const [, side, refused, next] = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    expect(refused).toContain('This is a side question')
+    // A resumed session, or a fork of it, is sent the system prompt it first had (Claude Code
+    // 2.1.352 keeps it in the session, a \`prompt_snapshot\`), whatever this run gave.
+    const systems = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).system))
+    expect(new Set(systems).size).toBe(1)
+    expect(systems[0]).not.toContain('asked aside')
     // The fork has the session's history, and the question.
     expect(side).toContain('Remember the word kiwi.')
     expect(side).toContain('Which word was it?')
@@ -481,6 +493,102 @@ describe.skipIf(!path)('Claude Code', () => {
     // It reached the model with the command's result, not as a turn after the reply.
     expect(requests).toHaveLength(2)
     expect(requests[1]).toContain('Also say hi.')
+  })
+
+  it('keeps the reply open for a command it left in the background, and carries on when it ends', async () => {
+    const work = scratch('claude-background')
+    const marker = join(work, 'done.txt')
+    const api = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', {
+        command: `sleep 3 && echo ok > ${marker}`,
+        description: 'Run tests',
+        run_in_background: true,
+      }),
+      anthropicText('Started it.'),
+      anthropicText('It finished.'),
+    ])
+    const waits: unknown[] = []
+    const harness = { ...workIn(work, []), mode: 'full' as const, onWaiting: (c: unknown) => void waits.push(c) }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Run the tests.',
+    })
+    const text = await result.text
+    // The turn Claude Code started when it ended came into the same reply.
+    expect(text).toContain('Started it.')
+    expect(text).toContain('It finished.')
+    expect(existsSync(marker)).toBe(true)
+    expect(waits).toEqual([
+      [{ id: expect.any(String), description: 'Run tests', command: expect.stringMatching(/^sleep 3/) }],
+      null,
+    ])
+    const last = JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)
+    expect(last).toContain('task-notification')
+    expect(JSON.stringify(body(api.sent.filter(isMessages)[0]!).system)).toContain(
+      'keeps running after you end your turn',
+    )
+  })
+
+  it('carries on with a command in the background that ended during its last step', async () => {
+    const work = scratch('claude-background-late')
+    const started = anthropicText('Started it.')
+    const api = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 1', description: 'Lint', run_in_background: true }),
+      // Still writing when the command ends, so nothing runs by the time its turn does.
+      async (sent, res) => {
+        await new Promise((resolve) => setTimeout(resolve, 3000))
+        return started(sent, res)
+      },
+      anthropicText('Lint passed.'),
+    ])
+    const waits: unknown[] = []
+    const harness = { ...workIn(work, []), mode: 'full' as const, onWaiting: (c: unknown) => void waits.push(c) }
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Lint it.',
+    })
+    const text = await result.text
+    expect(text).toContain('Started it.')
+    expect(text).toContain('Lint passed.')
+    // Its turn came at once: the chat never said it waited, only that a turn started.
+    expect(waits).toEqual([null])
+    expect(JSON.stringify(body(api.sent.filter(isMessages).at(-1)!).messages)).toContain('<task-notification')
+  })
+
+  it('takes what you send while it waits on a command in the background at once', async () => {
+    const work = scratch('claude-background-steer')
+    const api = await serve([
+      anthropicToolCall('toolu_bg', 'Bash', { command: 'sleep 4', description: 'Build', run_in_background: true }),
+      anthropicText('Started the build.'),
+      anthropicText('Still building.'),
+      anthropicText('Built.'),
+    ])
+    const { steers, send, went } = steering()
+    const harness = {
+      ...workIn(work, []),
+      mode: 'full' as const,
+      steers,
+      // Sent as soon as it says it's waiting.
+      onWaiting: (c: unknown) => void (c && !went.length && send('How is it going?')),
+    }
+    const started = Date.now()
+    const result = streamText({
+      model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), harness),
+      system: 'You are the harness check.',
+      prompt: 'Build it.',
+    })
+    const text = await result.text
+    expect(text).toContain('Still building.')
+    expect(text).toContain('Built.')
+    expect(went).toEqual(['How is it going?'])
+    const requests = api.sent.filter(isMessages).map((s) => JSON.stringify(body(s).messages))
+    // Its answer came before the build ended, and the build's result after.
+    expect(requests).toHaveLength(4)
+    expect(requests[2]).toContain('How is it going?')
+    expect(requests[3]).toContain('task-notification')
+    expect(Date.now() - started).toBeGreaterThan(3500)
   })
 
   it('plans in plan mode, asking to go ahead on the plan’s card, then works', async () => {

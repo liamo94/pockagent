@@ -25,7 +25,7 @@ import { api } from '@/lib/api'
 import { runCommand, useShortcutHint } from '@/lib/commands'
 import { worktreeCountText } from '@shared/branch-list'
 import { chatPlace } from '@shared/chat-filter'
-import { isBusy } from '@shared/chat-status'
+import { isBusy, waitsInBackground } from '@shared/chat-status'
 import { clickAwayNow, currentFolder, historySteps } from '@shared/command-context'
 import { pinHelps } from '@shared/commands'
 import { folderName, shortPath } from '@shared/folders'
@@ -350,7 +350,10 @@ function RunningChats() {
   const statuses = useStore((s) => s.statuses)
   const currentChatId = useStore((s) => s.currentChatId)
   const openChat = useStore((s) => s.openChat)
-  const running = chats.filter((c) => c.id !== currentChatId && isBusy(statuses[c.id]))
+  // One waiting on commands it left running in the background waits, as a merge does: not here.
+  const running = chats.filter(
+    (c) => c.id !== currentChatId && isBusy(statuses[c.id]) && !waitsInBackground(statuses[c.id]),
+  )
   if (running.length === 0) return null
 
   return (

@@ -1594,6 +1594,91 @@ describe('ChatService', () => {
       expect((await lastMessage(store, chat.id)).parts.some((p) => p.type === 'folder-servers')).toBe(false)
     })
 
+    it('says a reply waits for commands it left running in the background, and the Mac’s sleep leaves it', async () => {
+      let done!: () => void
+      const ended = new Promise<void>((resolve) => (done = resolve))
+      let go!: () => void
+      const onward = new Promise<void>((resolve) => (go = resolve))
+      const event = (e: unknown) =>
+        ({ type: 'stream_event', parent_tool_use_id: null, event: e }) as unknown as SDKMessage
+      // A turn's text, streamed as Claude Code streams it.
+      const turn = (text: string) => [
+        event({ type: 'message_start' }),
+        event({ type: 'content_block_start', index: 0, content_block: { type: 'text', text: '' } }),
+        event({ type: 'content_block_delta', index: 0, delta: { type: 'text_delta', text } }),
+        event({ type: 'content_block_stop', index: 0 }),
+      ]
+      const result = {
+        type: 'result',
+        subtype: 'success',
+        is_error: false,
+        usage: { input_tokens: 10, output_tokens: 3 },
+        total_cost_usd: 0,
+        stop_reason: 'end_turn',
+      } as unknown as SDKMessage
+      let holding = false
+      const run: RunClaude = (input) => ({
+        messages: (async function* () {
+          yield { type: 'system', subtype: 'init', session_id: 'session-1' } as unknown as SDKMessage
+          yield* turn('Started the tests.')
+          // Its turn ends with the tests still running: the reply stays open for them.
+          holding = true
+          input.work?.onWaiting?.([{ id: 'b1', description: 'Run tests', command: 'pnpm test' }])
+          yield result
+          // A subagent it left running asks about a call meanwhile.
+          await input.work!.approve(
+            { toolCallId: 's1', toolName: 'Bash', input: { command: 'ls' } },
+            new AbortController().signal,
+          )
+          await ended
+          // They ended: Claude Code's own turn with their result comes into the same reply.
+          holding = false
+          input.work?.onWaiting?.(null)
+          yield* turn('All green.')
+          await onward
+          yield result
+        })(),
+        effort: Promise.resolve(undefined),
+        denied: new Set(),
+        waiting: () => holding,
+      })
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      await service.send(chat.id, 'Run the tests', [])
+      const reply = async () => (await lastMessage(store, chat.id))!.id
+      await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toMatchObject({ needsYou: true }))
+      await approvals.answer(chat.id, 's1', { allow: 'once' })
+      // Answered, it says it waits again, for this reply.
+      await vi.waitFor(async () =>
+        expect(service.getStatuses()[chat.id]).toEqual(
+          expect.objectContaining({
+            type: 'replying',
+            activity: { type: 'waiting', on: '“Run tests”', messageId: await reply() },
+          }),
+        ),
+      )
+      expect(service.getStatuses()[chat.id]).not.toHaveProperty('needsYou')
+      // Nothing is on the network while it waits, and the command carries on after the Mac wakes.
+      await service.sleep()
+      expect(service.isRunning(chat.id)).toBe(true)
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'streaming' })
+      done()
+      // It was writing before the wait, and says so again after it, not "Thinking…".
+      await vi.waitFor(() =>
+        expect(service.getStatuses()[chat.id]).toMatchObject({ type: 'replying', activity: { type: 'writing' } }),
+      )
+      go()
+      await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      expect(await lastMessage(store, chat.id)).toMatchObject({ status: 'complete' })
+      expect(messageText(await lastMessage(store, chat.id))).toContain('All green.')
+    })
+
     it('lets Claude Code work in the chat’s folder: its calls show and ask, and its session carries on (9.12)', async () => {
       const runs: Parameters<RunClaude>[0][] = []
       const run: RunClaude = (input) => {

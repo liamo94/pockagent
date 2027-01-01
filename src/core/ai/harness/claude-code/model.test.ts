@@ -737,6 +737,30 @@ describe('what you send while it works', () => {
     expect(await result.text).toBe('First. Then hi.')
     expect((await result.usage).inputTokens).toBe(30)
   })
+
+  it('counts each of three turns once: a wait on a command, a message you sent, then its result', async () => {
+    const messages = [...reply(['Started.']), ...reply([' Still going.']), ...reply([' Done.'])]
+    let results = 0
+    const run: RunClaude = () => ({
+      messages: (async function* () {
+        for (const message of messages) {
+          if (message.type === 'result') results++
+          yield message
+        }
+      })(),
+      effort: Promise.resolve(undefined),
+      waiting: () => results < 3,
+    })
+    const work = {
+      folder: '/dev/app',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true as const }),
+    }
+    const result = streamText({ model: new ClaudeCodeModel('sonnet', run).withWork(work), prompt: 'Go' })
+    expect(await result.text).toBe('Started. Still going. Done.')
+    expect((await result.usage).inputTokens).toBe(45)
+  })
 })
 
 describe('Claude Code’s own / commands', () => {
