@@ -1174,14 +1174,15 @@ providers (Claude writes, Codex reviews; a cheap model on your keys does the leg
 that.
 
 - **Agreed with Liam** (1 January 2027, all as recommended):
-  - **Step 0 comes first:** waiting on a chat it started, before the subagent tool.
+  - **Step 0 came first:** waiting on a chat it started, before the subagent tool. It's built
+    (start_chat's `tellMeWhenDone`, HISTORY.md), so the steps below start at 1.
   - **A worker is a real chat, hidden** from the list and search and deleted with its parent, as
     T3 Code and Codex make each worker a thread with a parent. It reuses the runner, the cards,
     the worktree, Undo and usage, you can open one to see what it did, and Running's tree comes
     from the link to its parent (`startedFrom` is half of it).
   - **A long Claude Code or Codex worker keeps the parent's reply open,** as #648 does for
     background commands, and its answer comes in as the next turn of the same reply. The parent
-    may end its reply instead and be woken as step 0 wakes it.
+    may end its reply instead and be woken, as a chat waiting on one it started is.
   - **How many at once:** 4 workers at once in a reply, with more waiting their turn rather than
     refused (as Claude Code's workflows do); at most 2 of them Claude Code or Codex, the heavy
     ones (a process and a worktree each); at most 20 in a reply; 8 running across the app. One
@@ -1191,15 +1192,6 @@ that.
     by most accounts and 200 a session, refusing past the cap; its workflows 16 at once, the rest
     waiting; T3 Code shows no cap; Cursor 8 cloud agents on Pro.
   - **Codex's own subagents stay on** in chats at work until step 4 shows them.
-- **0. Wait for a chat it started** (one pull request). `start_chat` gains a way to say "tell me
-  when it's done" (or `carry_on_when_done` gains a chat). The parent ends its reply and shows
-  Waiting ("Waiting on “Review #512” in Codex"); when the started chat's reply ends, pockagent
-  sends a message in the parent with that reply's last message (cut as `read_chat` cuts it) and a
-  link, which starts a new turn. If the started chat needs you, the parent shows "Needs you in …"
-  in amber. Several started together wake it once, when the last ends. In the same pull request,
-  `find_chats` and `read_chat` say whether each chat is replying, waiting, needs you or failed,
-  and which chats this one started. This is carry-on's path with a chat as what it waits on, so
-  "Claude hands it to Codex and hears back" comes with it.
 - **1. Claude Code's subagents folded under their call** (one pull request; it was under Ongoing:
   UX and UI polish). Today the call shows as "Hand off: …" and the subagent's own calls as rows
   beside it (`parent_tool_use_id` is read, then dropped). Fold them under it, with the model, the

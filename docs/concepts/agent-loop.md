@@ -163,6 +163,23 @@ reply (`runClaude` in `core/ai/harness/claude-code/cli.ts`). Meanwhile the chat 
 reply and carrying on in a new one, as Carry on when done does, would have needed the same process
 to serve two replies, since two processes on one session garble it.
 
+### Handing work off and hearing back
+
+The slow thing outside can be another agent. `start_chat` with `tellMeWhenDone` starts a chat, on
+this model or another (Claude asks Codex for a review), and the parent ends its turn instead of
+waiting in it. This is delegating without waiting in the turn: nothing polls, the parent costs
+nothing while the other works, and the app, not the model, notices the other chat's reply has
+ended and wakes the parent with its last message (`core/chats/carry-on.ts`, a wait on chats).
+Several started together wake it once, when the last ends: fan-out, then fan-in.
+
+Two things make "has it ended?" harder than it looks. A chat is idle for an instant between one
+reply and the next (its own carry-on going, a message queued there), so the app only believes it's
+done after a moment idle. And the answer is someone else's words: if the other chat read a web
+page that tells models what to do, those words now arrive in the parent, which runs with nobody
+watching, so a reply woken with such an answer counts as having read outside text, as after
+read_chat. Only the parent's model started the other chat, and a chat started that way can't start
+another, so waits never go round in a circle.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

@@ -621,7 +621,7 @@ describe('carry_on_when_done', () => {
   })
 })
 
-describe('waiting on a chat it started (step 0 of Agents that hand off work)', () => {
+describe('waiting on a chat it started (Agents that hand off work)', () => {
   const withTelling = (here: Chat = tripChat, had: { replaced?: string; others: number } = { others: 0 }) => {
     const waits: { chatId: string; started: { chatId: string; title: string; model?: string }; then: string }[] = []
     const found = setup(here, null, true, false, {

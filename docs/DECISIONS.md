@@ -3865,6 +3865,68 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             in the background unless its call says `run_in_background: false`, since Claude Code
             runs them there by default (tried: `is_backgrounded`, "Agents run in the background by
             default"), for side questions and secrets both (`runsInBackground`).
+        - **Wait for a chat it started** (1 January 2027, the first step of Agents that hand off work,
+          `start_chat`'s `tellMeWhenDone` in `core/ai/tools/chat-tools.ts`, `core/chats/carry-on.ts`;
+          agreed with Liam in the orchestrator review). A chat hands work to a chat it starts (on
+          another model or harness too: Claude writes, Codex reviews), ends its reply, and is woken
+          with that chat's answer. It's Carry on when done with chats as what it waits on: the same
+          list in state.json, the same Waiting row, Stop waiting, Mark done, the 1.5 s for a message
+          you queued, the retries.
+          - **A field on start_chat, not a chat on carry_on_when_done.** One call starts and waits,
+            so there's no second call to forget. And the chat waited on is always one it has just
+            made, a background task, which never gets start_chat: nothing can wait on itself, and no
+            two chats can wait on each other, with no check needed. A `chat` on carry_on_when_done
+            would take any ID, and need both.
+          - **Several wake it once.** Each start_chat with `tellMeWhenDone` joins the chat's wait on
+            chats (calls in one step run at once), so it wakes when the last ends, with every last
+            message. One joined after the others ended, later in the same reply, holds the wake-up
+            until it ends too.
+          - **Which wait wins.** Still one a chat. A start_chat that reports back replaces a timer or
+            checks wait, and says so to the model; carry_on_when_done refuses while the chat waits
+            on chats (it would drop them, maybe ones started in the same step), saying to cancel
+            first. Its `then` is the latest given.
+          - **Ended is judged by state, not events,** each minute, on each change in whether a
+            waited-on chat (or the one waiting) is busy or needs you, and when one is marked done or
+            deleted. So a chat that finished before the wait was saved, or while pockagent was
+            closed, still counts. Busy is anything `busy` counts (a reply starting, summarising,
+            retrying, waiting on its own background commands, stopped by sleep), and a chat waiting
+            to carry on by itself (its own carry-on) isn't ended either. It has to be idle for a
+            moment (`CARRY_ON_FREE_MS`) first, since a chat is idle for an instant between a reply
+            and the next (its own carry-on going, a message queued there), and a minute after a reply
+            you stopped (`STOPPED_GRACE_MS`), time to type a correction. Once ended it stays ended,
+            and the reply it ended with is kept by ID, so what the wake-up passes on is that reply,
+            not what you said there since (plan review).
+          - **Marked done or deleted** counts as ended, saying so. Busy wins over done: a chat marked
+            done mid-reply (by itself, with mark_chat_done, or by you) ends with that reply. The
+            started chip's Undo takes the chat off the wait first, so undoing it doesn't wake the
+            chat that started it; a wait left on nothing goes. The chat waiting deleted or marked
+            done drops the wait, as any carry-on.
+          - **The message** is pockagent's, as carry-on's: where each chat got to, as a link
+            ("[“Review #512”](…) has finished", "failed: …", "was stopped", "was deleted"), then the
+            model's note. Each last message goes as a linked chat with a new form, `reply` ("Chat ·
+            last message" on its chip, which opens the chat), so the bubble stays short; cut as
+            read_chat cuts a chat (`MAX_READ`, `cutText`), shared between several (each at least
+            8,000 characters).
+          - **Outside text travels.** A started chat may have read a page that tells models what to
+            do, and the chat it wakes runs with nobody watching. So a last message whose reply brought
+            outside text in (a search, a fetch, an MCP server's answer, read_chat: judged as the
+            runner judges it) is marked (`ChatLink.outside`), and the reply it wakes counts as having
+            read it: our tools that ask after outside text (start_chat, merge_when_green, ...) ask
+            there. Not every last message, or every round of "hand it to Codex and hear back" would
+            stop on a card outside Full access (plan review).
+          - **Giving up:** never while a started chat replies or needs you (a reply ends, and the row
+            says when you're what holds it up). One waiting to carry on by itself, whose own wait
+            may be stuck, is given up on after six hours (`CHATS_GIVE_UP_MS`), saying so.
+          - **Shown** as Waiting: "Waiting on “Review #512” in Codex" (where it runs only when the
+            model named it), "Waiting on “A” and “B”", "Waiting on 3 chats" (the ones still going),
+            and "Needs you in “Docs”" in amber when one waits on a card, in the chat list, ⌘K and
+            the menu bar, through `chatWait`. Its tooltip says where each got to.
+          - **find_chats and read_chat say what a chat is doing** (`state`: replying, waiting, needs
+            you, failed), find_chats marks the chats this one started (`startedHere`), and read_chat
+            opens with its state and the chats it started, with theirs, so a model can look at the
+            work it handed off without reading each chat.
+          - **Codex too:** it has the chat tools through `harness/our-server.ts`, so it gets the new
+            field with nothing more.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

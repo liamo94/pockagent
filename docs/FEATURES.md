@@ -429,7 +429,7 @@ code block, ↩ on an empty last line to leave it) and lists.
   on #606's checks · 12m", apart from a running reply, in the chat list, ⌘K and the menu bar, with
   Stop waiting; one waiting on you (a failed check, a review) is amber. Waits the model asks for
   (Carry on when done) show the same way and carry on when they end, and so does a Claude Code
-  reply waiting for a command it ran in the background.
+  reply waiting for a command it ran in the background, and a chat waiting on chats it started.
 
 ## Command palette (⌘K)
 
@@ -857,10 +857,12 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
 - **Wake on a pull request's reviews** (Later, from the orchestrator review). Carry on when done
   also for a new comment or review, a conflict with its base, or its merging or closing.
 - **Favicons as folder icons** (Later). A project's own icon in place of the coloured folder.
-- **Wait for a chat it started** (Later, from the orchestrator review). A chat that starts another
-  can wait for it: it shows Waiting, and when the other's reply ends its last message comes back
-  in a new turn, with a link. So a Claude chat can hand a review to Codex and act on what it
-  found. The chat tools also say whether a chat is replying, waiting, needs you or failed.
+- **Wait for a chat it started** (shipped, from the orchestrator review). A chat that starts another
+  can wait for it: it shows Waiting ("Waiting on “Review #512” in Codex", amber "Needs you in …"
+  when the other waits on a card), and when the other's reply ends its last message comes back in
+  a new turn, with a link. Several started together bring it back once, when the last ends. So a
+  Claude chat can hand a review to Codex and act on what it found. The chat tools also say whether
+  a chat is replying, waiting, needs you or failed, and which chats it started.
   _Idea: delegating without waiting in the turn. The parent ends its turn, and something outside
   the model wakes it with the answer, since a model has no clock of its own._
 - **Subagents for every chat** (Later, Liam). Any chat, on any model, hands a piece of work to a

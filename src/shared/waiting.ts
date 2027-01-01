@@ -58,8 +58,8 @@ export interface CarryOn {
       }
     | { kind: 'time'; at: number }
     /**
-     * Chats this one started with start_chat's `tellMeWhenDone` (step 0 of Agents that hand off
-     * work): it carries on once every one of them has ended, with their last messages.
+     * Chats this one started with start_chat's `tellMeWhenDone` (DECISIONS.md, Wait for a chat it
+     * started): it carries on once every one of them has ended, with their last messages.
      */
     | { kind: 'chats'; chats: WaitedChat[] }
   /** What it last heard, for the tooltip: "Waiting for Checks (Linux).". */

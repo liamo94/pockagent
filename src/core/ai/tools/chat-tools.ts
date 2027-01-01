@@ -143,7 +143,7 @@ export interface ChatToolDeps {
   /** Stops the chat's wait: false when it had none. */
   cancelCarryOn?(chatId: string): boolean
   /**
-   * start_chat's `tellMeWhenDone` (step 0 of Agents that hand off work): the chat waits on
+   * start_chat's `tellMeWhenDone` (DECISIONS.md, Wait for a chat it started): the chat waits on
    * `started` and carries on once it ends, joining a wait on chats it has (core/chats/carry-on.ts).
    * Says the wait it replaced, in words, or how many others it now waits on with it.
    */
