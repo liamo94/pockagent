@@ -107,6 +107,8 @@ export interface BackgroundCommand {
   description: string
   /** The command line, when it's one. */
   command?: string
+  /** It's a subagent, which still calls its model while it runs. */
+  agent?: true
 }
 
 /** What a reply that only edits files (`editsOnly`) is told of an edit to a file not in conflict. */

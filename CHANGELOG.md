@@ -81,6 +81,8 @@ What's new in each version of pockagent, newest first.
   the chat list shows an hourglass, and when the command finishes the agent gets the result and
   carries on in the same reply. A message you send meanwhile goes in at once, as in Claude Code.
   Stop stops the command too.
+- A Claude Code reply that ran over three or more turns (a message you sent while it worked, say)
+  no longer counts its first turns' tokens twice in its usage and cost.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the
   top. Before, the replies rewrapped to the new width and the text under you moved several
   paragraphs away. At the bottom of a chat it still stays at the bottom.

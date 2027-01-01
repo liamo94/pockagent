@@ -73,9 +73,10 @@ export type AgentEvent =
   | { type: 'steer'; text: string }
   /**
    * A harness's turn ended with commands still running in the background, and the reply waits for
-   * them (`on`: what they're called, shared/chat-status.ts); null once a turn starts again.
+   * them (`on`: what they're called, shared/chat-status.ts; `subagent`: one is); null once a
+   * turn starts again.
    */
-  | { type: 'waiting'; on: string | null }
+  | { type: 'waiting'; on: string | null; subagent?: true }
   | {
       type: 'tool-state'
       toolCallId: string

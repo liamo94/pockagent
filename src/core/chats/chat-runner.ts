@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import { needsYou, waitingOn, waitsInBackground, type Activity, type ChatStatus } from '@shared/chat-status'
+import { needsYou, waitingOn, type Activity, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
 import { answersKept } from '@shared/questions'
@@ -427,7 +427,9 @@ export class ChatRunner {
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
-      if (needsYou(status) || waitsInBackground(status)) continue
+      // Only commands: a subagent still calls its model, which the Mac's sleep would break off.
+      const quiet = status?.type === 'replying' && status.activity?.type === 'waiting' && !status.activity.subagent
+      if (needsYou(status) || quiet) continue
       run.slept = true
       run.controller.abort()
       stopped.push(chatId)
@@ -1533,7 +1535,12 @@ export class ChatRunner {
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
       // Its turn ended with commands still running in the background: the reply stays open for
       // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
-      onWaiting: (commands) => onEvent({ type: 'waiting', on: commands && waitingOn(commands) }),
+      onWaiting: (commands) =>
+        onEvent({
+          type: 'waiting',
+          on: commands && waitingOn(commands),
+          ...(commands?.some((c) => c.agent) && { subagent: true as const }),
+        }),
       ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
@@ -1816,11 +1823,12 @@ export class ChatRunner {
         reply.written = ''
         return
       }
-      // Its turn ended with commands still running in the background, or a turn started again. Through
-      // `doing`, so what it does next says so even if it said the same before the wait.
+      // Its turn ended with commands still running in the background, or a turn started again.
+      // Through `doing`, so what it does next says so even if it said the same before the wait.
       if (event.type === 'waiting') {
         waiting = !!event.on
-        doing(event.on ? { type: 'waiting', on: event.on } : thinkingOrTool())
+        const { on, subagent } = event
+        doing(on ? { type: 'waiting', on, messageId, ...(subagent && { subagent }) } : thinkingOrTool())
         return
       }
       if (event.type === 'retrying') {

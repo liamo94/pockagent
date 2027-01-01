@@ -27,13 +27,15 @@ export type ChatStatus =
  * What a running reply is doing: thinking, writing its answer, or running a tool. `summary` is the
  * call in a few words, as its card says it ("Read example.com/docs"); `provider` marks the
  * provider's own web search (9.4). `waiting`: its turn ended with commands still running in the
- * background (`on`, what they're called), and it carries on when they finish.
+ * background (`on`, what they're called), and it carries on when they finish; `messageId` is the
+ * reply that waits (side by side has two), `subagent` when one of them is a subagent, which still
+ * calls its model.
  */
 export type Activity =
   | { type: 'thinking' }
   | { type: 'writing' }
   | { type: 'tool'; name: string; summary?: string; provider?: true }
-  | { type: 'waiting'; on: string }
+  | { type: 'waiting'; on: string; messageId: string; subagent?: true }
 
 /**
  * What a reply waits for, from what it left running in the background (commands or subagents):

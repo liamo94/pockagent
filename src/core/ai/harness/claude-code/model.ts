@@ -383,8 +383,11 @@ export async function* toStreamParts(
   let code: SDKAssistantMessage['error'] | undefined
   /** A result held back while a message you sent may still start a turn of its own. */
   let held: LanguageModelV4StreamPart | undefined
-  /** Tokens of the turns before, when a message you sent made more than one. */
-  const earlier: LanguageModelV4Usage[] = []
+  /**
+   * Each turn's own tokens, when a message you sent, or commands it left running in the
+   * background, made more than one: the reply's are their sum.
+   */
+  const turns: LanguageModelV4Usage[] = []
 
   for await (const message of messages) {
     if (work?.onSession && 'session_id' in message && message.session_id && message.session_id !== session) {
@@ -484,10 +487,11 @@ export async function* toStreamParts(
           yield { type: 'text-end', id: 'reply' }
         }
         work?.onSpent?.(message.total_cost_usd)
-        if (held?.type === 'finish') earlier.push(held.usage)
+        // This turn's own, not the finish held back, which already counts the turns before.
+        turns.push(usageOf(message.usage, message.modelUsage))
         const finish: LanguageModelV4StreamPart = {
           type: 'finish',
-          usage: addUsage([...earlier, usageOf(message.usage, message.modelUsage)]),
+          usage: addUsage(turns),
           // Your plan covers it, but Claude Code says what it would have cost at API prices.
           // A resumed session reports its running total (9.12): this run's share is what's new.
           providerMetadata: {

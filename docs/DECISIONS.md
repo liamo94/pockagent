@@ -3080,9 +3080,10 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       during a later command, unasked. So while the reply has a secret, a Bash call with
       `run_in_background` is refused (the PreToolUse hook says why), and a reply that already ran
       one can't ask for a secret: the model is told to ask in a new reply. A task Claude Code says
-      it moved to the background (a subagent, say) counts too (`is_backgrounded`). pockagent ends
-      the session with the reply, which stops its background commands. A reply holding a secret
-      doesn't stay open for them, as others do (below, "Waiting on a background command").
+      it moved to the background counts too (`is_backgrounded`), and so does an Agent call that
+      doesn't say `run_in_background: false`, which Claude Code runs there by default. pockagent
+      ends the session with the reply, which stops its background commands. A reply holding a
+      secret doesn't stay open for them, as others do (below, "Waiting on a background command").
     - **A call that could read it asks, whatever lets it go otherwise.** One that names the path or
       the folder (as a path: pockagent's own code saying `'pockagent-secrets'` doesn't count), or any
       call while a secret's file is there for another, asks on its card, even in Full access, even
@@ -3829,12 +3830,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             blink, and the reply has the line under its text, with no step line or caret, since
             nothing is being written. It's still a running reply underneath: Stop stops the
             commands, Quit stops them as it stops any reply, and Restart to Update waits. The Mac's
-            sleep leaves it (`stopForSleep`): nothing is on the network, and the commands carry on
-            after it wakes.
+            sleep leaves it (`stopForSleep`) when it waits only on commands: nothing is on the
+            network, and they carry on after it wakes. A subagent still calls its model, so a reply
+            waiting on one stops for sleep as any running reply does. The small window's header
+            doesn't count it as running. Side by side, only the reply that waits has the line (the
+            activity names its message).
           - **In order with the reply.** The harness says it waits (`onWaiting`) before the last of
             its turn has come through the stream, so the runner takes it as an event of the reply
             (`waiting`), and until a turn starts again what the stream still brings doesn't change
-            the status.
+            the status. A card a subagent shows meanwhile says "Needs you", and once answered the
+            chat says it waits again (`approveIn` puts back the waiting it replaced).
+          - **Each turn's tokens count once.** The reply's usage is the sum of its turns' own, not
+            of each finish held back (which already counted the turns before it): a reply with a
+            wait, a message of yours and the wake-up was counting its first turn twice.
           - **A message you send meanwhile goes in at once** and starts a turn, as in Claude Code's
             terminal and T3 Code (what you send while a reply works already went in at its next
             step). The reply then waits again if the commands still run.
@@ -3848,7 +3856,10 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             turn and stops what it left running. So does a reply holding a secret: a command left
             running could read it during a later command. A side question, whose answer ends with
             its turn, can't run one in the background at all: the hook refuses it, saying why. Its
-            system prompt couldn't say so, since a fork is sent the session's.
+            system prompt couldn't say so, since a fork is sent the session's. A subagent counts as
+            in the background unless its call says `run_in_background: false`, since Claude Code
+            runs them there by default (tried: `is_backgrounded`, "Agents run in the background by
+            default"), for side questions and secrets both (`runsInBackground`).
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

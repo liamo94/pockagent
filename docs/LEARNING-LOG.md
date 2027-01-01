@@ -36,6 +36,11 @@ and where to read more. Leave it out when a task only taught us about our own co
   there costs the whole cache. The result is that what an app says to the model in the system
   prompt is fixed at the chat's first message. Anything that changes later has to travel in the
   messages.
+- **A subagent runs in the background unless asked not to.** Claude Code's Agent tool tells the
+  model "Agents run in the background by default", so a delegated task returns at once ("Async
+  agent launched") and its answer comes back as a notification, like a background command's. To
+  the model, starting a subagent and starting a background command are the same shape: fire, end
+  the turn, get woken.
 
 See [harnesses](concepts/harnesses.md) and
 [agent loop](concepts/agent-loop.md#carrying-on-across-turns).

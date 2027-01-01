@@ -1625,6 +1625,11 @@ describe('ChatService', () => {
           holding = true
           input.work?.onWaiting?.([{ id: 'b1', description: 'Run tests', command: 'pnpm test' }])
           yield result
+          // A subagent it left running asks about a call meanwhile.
+          await input.work!.approve(
+            { toolCallId: 's1', toolName: 'Bash', input: { command: 'ls' } },
+            new AbortController().signal,
+          )
           await ended
           // They ended: Claude Code's own turn with their result comes into the same reply.
           holding = false
@@ -1637,18 +1642,28 @@ describe('ChatService', () => {
         denied: new Set(),
         waiting: () => holding,
       })
-      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const approvals = new Approvals({ allowed: () => false, allowInChat: () => {} })
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4, {
+        approve: approvals.approve,
+      })
       const chat = await store.createChat(
         { providerId: 'claude-code', modelId: 'sonnet' },
         { folder: '/dev/app', worksInFolder: true },
       )
       await service.send(chat.id, 'Run the tests', [])
-      await vi.waitFor(() =>
-        expect(service.getStatuses()[chat.id]).toMatchObject({
-          type: 'replying',
-          activity: { type: 'waiting', on: '“Run tests”' },
-        }),
+      const reply = async () => (await lastMessage(store, chat.id))!.id
+      await vi.waitFor(() => expect(service.getStatuses()[chat.id]).toMatchObject({ needsYou: true }))
+      await approvals.answer(chat.id, 's1', { allow: 'once' })
+      // Answered, it says it waits again, for this reply.
+      await vi.waitFor(async () =>
+        expect(service.getStatuses()[chat.id]).toEqual(
+          expect.objectContaining({
+            type: 'replying',
+            activity: { type: 'waiting', on: '“Run tests”', messageId: await reply() },
+          }),
+        ),
       )
+      expect(service.getStatuses()[chat.id]).not.toHaveProperty('needsYou')
       // Nothing is on the network while it waits, and the command carries on after the Mac wakes.
       await service.sleep()
       expect(service.isRunning(chat.id)).toBe(true)

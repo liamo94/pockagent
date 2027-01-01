@@ -974,9 +974,10 @@ function AssistantMessage({
   const streaming = message.status === 'streaming'
   const status = useChatStatus(message.chatId)
   const retry = streaming && status?.type === 'replying' ? status.retry : undefined
-  // Its turn ended with commands still running in the background: the reply waits for them.
-  const waitingOn =
-    streaming && status?.type === 'replying' && status.activity?.type === 'waiting' ? status.activity.on : null
+  // Its turn ended with commands still running in the background: the reply waits for them. This
+  // reply, not the one beside it (side by side).
+  const activity = streaming && status?.type === 'replying' ? status.activity : undefined
+  const waitingOn = activity?.type === 'waiting' && activity.messageId === message.id ? activity.on : null
   const models = useStore((s) => s.models)
   const providers = useStore((s) => s.providers)
   const accounts = useStore((s) => s.settings?.accounts)

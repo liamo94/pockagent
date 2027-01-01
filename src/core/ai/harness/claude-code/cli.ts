@@ -322,7 +322,7 @@ function workOptions(
           hooks: [
             async (input) => {
               const { tool_name, tool_input } = input as { tool_name: string; tool_input: unknown }
-              const background = !!(tool_input as { run_in_background?: unknown })?.run_in_background
+              const background = runsInBackground(tool_name, tool_input)
               // A side question's answer ends with its turn, which would stop it. Refused rather
               // than said in its system prompt: a fork answers with the session's, as first given.
               if (background && work.aside) {
@@ -336,7 +336,7 @@ function workOptions(
               }
               // A command left running could read a secret's file later, unasked: none beside a
               // secret, and a reply that ran one can't ask for a secret (canUseTool).
-              if (tool_name === 'Bash' && background) {
+              if (background) {
                 if (secrets.held()) {
                   return {
                     hookSpecificOutput: {
@@ -432,12 +432,23 @@ export function editsOnlyHook(input: unknown, files: string[]): object {
 
 /** Said to it of a command it tries to run in the background while it has a secret. */
 const BACKGROUND_REFUSED =
-  'While a secret the user gave is in this reply, commands can’t run in the background: run it in the foreground.'
+  'While a secret the user gave is in this reply, commands and subagents can’t run in the background: run it ' +
+  'in the foreground (run_in_background: false).'
+
+/**
+ * Whether a call runs in the background: a command that asks to, or a subagent that doesn't ask
+ * not to, since Claude Code runs them in the background by default (2.1.352: "Agents run in the
+ * background by default").
+ */
+export function runsInBackground(tool: string, input: unknown): boolean {
+  const asked = (input as { run_in_background?: unknown } | null)?.run_in_background
+  return tool === 'Agent' || tool === 'Task' ? asked !== false : !!asked
+}
 
 /** Said to it of a command or subagent it runs in the background on a side question. */
 const ASIDE_BACKGROUND_REFUSED =
   'This is a side question, whose answer ends with your turn, which would stop anything running in the ' +
-  'background: run it in the foreground.'
+  'background: run it in the foreground (run_in_background: false).'
 
 /** Said to it of a secret it asks for after running a command in the background. */
 const SECRET_AFTER_BACKGROUND =
@@ -951,7 +962,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     // What it left running in the background, as Claude Code last listed it (a level, not start and
     // end events to pair), without its housekeeping (`ambient`). Each command's line comes from the
     // call that started it, which Claude Code may name after listing it.
-    let live: { id: string; description: string }[] = []
+    let live: { id: string; description: string; agent?: true }[] = []
     const commandOf = new Map<string, string>()
     const taskCommand = new Map<string, string>()
     const background = (): BackgroundCommand[] =>
@@ -1028,7 +1039,11 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
       } else if (message.subtype === 'background_tasks_changed') {
         live = message.tasks
           .filter((task) => !task.ambient)
-          .map((task) => ({ id: task.task_id, description: task.description }))
+          .map((task) => ({
+            id: task.task_id,
+            description: task.description,
+            ...(task.task_type === 'local_agent' && { agent: true as const }),
+          }))
         for (const task of live) everLive.add(task.id)
         // One of several ended. Once they all have, the turn that starts says so (`init`).
         if (holding && live.length) work?.onWaiting?.(background())

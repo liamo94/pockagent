@@ -19,6 +19,9 @@ Found while building waiting on a background command (Claude Code 2.1.352, Agent
   result that ends mid-turn goes into the next request; one that ends during the last step starts
   a turn after the `result`, only while the input is open. pockagent keeps the reply open for both
   (`runClaude`), and refuses `run_in_background` on a side question.
+- **Subagents run in the background by default** (the Agent tool's `run_in_background` says so):
+  an Agent call that doesn't say `false` counts as background, refused beside a secret and on a
+  side question (`runsInBackground`).
 
 See [harnesses](concepts/harnesses.md) and
 [agent loop](concepts/agent-loop.md#carrying-on-across-turns).

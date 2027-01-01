@@ -42,7 +42,7 @@ describe('statusLabel', () => {
     expect(waitingOn([{ description: '', command: 'pnpm test' }])).toBe('“pnpm test”')
     expect(waitingOn([{ description: '', command: 'x'.repeat(80) }])).toBe(`“${'x'.repeat(59)}…”`)
     expect(waitingOn([{ description: ' ' }])).toBe('a background task')
-    const waiting = { type: 'waiting', on: '“Run tests”' } as const
+    const waiting = { type: 'waiting', on: '“Run tests”', messageId: 'm1' } as const
     expect(statusLabel({ type: 'replying', activity: waiting })).toBe('Waiting for “Run tests” to finish…')
   })
 })

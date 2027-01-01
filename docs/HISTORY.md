@@ -2241,4 +2241,7 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   straight in. Its review fixed a reply that could wait for ever, a command that ends during the
   last step (its turn is held for too), the menu bar, the status order, side questions (refused
   in the background) and a reply holding a secret (it ends, as before), and found that Claude Code
-  keeps a session's first system prompt (ROADMAP). #648
+  keeps a session's first system prompt (ROADMAP). The final review fixed a reply's tokens counted
+  twice over three turns, a card answered during the wait, side by side, a subagent in the
+  background (by default: refused beside a secret and on a side question; the Mac's sleep stops
+  it) and the small window's header. #648

@@ -1092,9 +1092,6 @@ proposed order. A few pull requests each.
     - **The button.** "Carry on when done" on a reply sitting in a long command calls
       `Query.backgroundTasks(toolUseId)`, as Ctrl+B does in Claude Code's terminal: the command
       moves to the background and the reply waits for it, with the chat free for your messages.
-    - **A subagent in the background beside a secret.** While a reply has a secret, only a Bash
-      call with `run_in_background` is refused; an Agent call, which runs in the background by
-      default, isn't. Refuse it too, or make it run in the foreground (`updatedInput`).
     - **Monitor and ScheduleWakeup** could come off `OUTLIVES_REPLY` now a reply can stay open,
       with the same waiting line, as long as a monitor that never ends doesn't hold the reply for
       ever.
