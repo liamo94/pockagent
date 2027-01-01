@@ -270,6 +270,11 @@ export class ChatWindow {
     return this.win.isVisible() && !this.hiding
   }
 
+  /** Showing, with the keyboard: you're in pockagent, not another app. */
+  isInUse(): boolean {
+    return this.isVisible() && this.focused
+  }
+
   /** Calls `listener` each time the window appears, with whether it came `back` (show). */
   onShown(listener: (back: boolean) => void): void {
     this.shownListeners.push(listener)

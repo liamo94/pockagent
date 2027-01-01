@@ -149,7 +149,7 @@ core/
                   reply, StatusTracker keeps each chat's status, Titler names the chat,
                   Compactor saves summaries of long chats, export.ts writes one as Markdown.
                   QuickChats starts the chats the compact answer view shows: a quick answer,
-                  or an action on selected text.
+                  or an action on selected text. snoozes.ts brings snoozed chats back on time.
   commands/       Runs commands in main: main's handler for each 'main' command, and hands
                   'window' ones to the UI. The list itself is shared/commands.ts.
   settings/       SettingsStore (your preferences) and AppState (things the app remembers).

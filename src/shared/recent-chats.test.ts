@@ -56,6 +56,13 @@ describe('sidebarOrder, bookmarkedChats and bookmarksFirst', () => {
     expect(bookmarkedChats(chats).map((c) => c.id)).toEqual(['d', 'b'])
   })
 
+  it('keeps a snoozed bookmark, so the others keep their numbers, but not in the list', () => {
+    const snoozed = [...chats, { ...chat('f', false, 1), snoozedUntil: 5_000 }]
+    expect(bookmarkedChats(snoozed).map((c) => c.id)).toEqual(['d', 'f', 'b'])
+    expect(bookmarksFirst(snoozed).map((c) => c.id)).toEqual(['d', 'f', 'b', 'a', 'c'])
+    expect(sidebarOrder(snoozed).map((c) => c.id)).toEqual(['a', 'b', 'c', 'd'])
+  })
+
   it('puts bookmarked chats first, then the rest as they come', () => {
     expect(bookmarksFirst(chats).map((c) => c.id)).toEqual(['d', 'b', 'a', 'c'])
   })

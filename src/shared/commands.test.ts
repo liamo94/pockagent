@@ -242,6 +242,7 @@ describe('COMMANDS', () => {
       'Reply shape…',
       'Rename chat…',
       'Mark chat done',
+      'Snooze chat…',
       'Bookmark chat',
       'Tag chat…',
       'Delete chat',

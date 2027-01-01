@@ -57,7 +57,8 @@ import { runGit } from '@core/folders/run-git'
 import { underWay, updateBranch, UpdateLater, type UpdateOptions } from '@core/folders/update-branch'
 import { MERGE_WATCH_TICK_MS, MergeWatch } from '@core/folders/merge-watch'
 import { CARRY_ON_FREE_MS, CARRY_ON_TICK_MS, CarryOnWatch } from '@core/chats/carry-on'
-import { isBusy } from '@shared/chat-status'
+import { Snoozes } from '@core/chats/snoozes'
+import { isBusy, needsYou } from '@shared/chat-status'
 import { lastPush, mergeGitHub } from '@core/folders/merge-github'
 import {
   askGh,
@@ -131,6 +132,7 @@ import {
   notifyMerge,
   notifyNeedsYou,
   notifyReply,
+  notifySnoozeOver,
   notifySpending,
   notifyStepLimit,
 } from './notifications'
@@ -737,6 +739,9 @@ async function start(): Promise<void> {
   // Carry on when done: made once the chats are, as it sends in them; a status change before then
   // has nothing to free.
   let carryOns: CarryOnWatch | null = null
+  let snoozes: Snoozes | null = null
+  // Chats a tool was waiting in at the last status change: only a new wait unsnoozes one.
+  let neededYou = new Set<string>()
   /** Ready waits about to go as their chat frees (`CARRY_ON_FREE_MS`): cleared at quit. */
   const freeTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -776,7 +781,7 @@ async function start(): Promise<void> {
           search: (query) => store.search(query),
           setArchived: async (id, done) => {
             await store.setArchived(id, done)
-            if (!done) return
+            if (!done) return void snoozes?.check().catch(() => {})
             // As Mark done by hand: the chat's wait to carry on goes, its merges don't.
             carryOns?.cancel(id)
             tidy.soon()
@@ -903,6 +908,12 @@ async function start(): Promise<void> {
     onStatusesChanged: (statuses) => {
       tray.setStatuses(statuses)
       onRunningChanged()
+      // A snoozed chat that comes to need you (a tool starts waiting for your answer) comes back
+      // early. Only as the wait starts: one you snoozed while it waited stays snoozed.
+      const needing = new Set(Object.keys(statuses).filter((chatId) => needsYou(statuses[chatId])))
+      for (const chatId of needing)
+        if (!neededYou.has(chatId) && snoozes?.isSnoozed(chatId)) void snoozes.bringBack(chatId).catch(() => {})
+      neededYou = needing
       // A wait that settled while a reply ran goes once it ends, after a moment, so a message of
       // yours queued in the composer goes first.
       for (const wait of carryOns?.list() ?? [])
@@ -1144,6 +1155,25 @@ async function start(): Promise<void> {
       emit({ type: 'toast', kind: 'error', message: `Couldn’t carry on by itself: ${message}`, chatId }),
   })
   carryOns = carryOnWatch
+  // Snoozed chats come back on time, at the top of the list, unread, with a notification unless
+  // you're in pockagent.
+  const snoozeWatch = new Snoozes({
+    snoozed: () => store.snoozedChats(),
+    wake: (ids) => store.setSnoozed(ids, null),
+    woke: (ids) => {
+      for (const chatId of ids) {
+        const unseen = chats.cameBack(chatId)
+        if (!unseen || !settings.settings.notifications || chatWindow.isInUse()) continue
+        void store
+          .getChat(chatId)
+          .then((chat) => chat && notifySnoozeOver(chat, () => openChat(chat.id)))
+          .catch(() => {})
+      }
+    },
+  })
+  snoozes = snoozeWatch
+  void snoozeWatch.check().catch(() => {})
+  powerMonitor.on('resume', () => void snoozeWatch.check().catch(() => {}))
   tray.setWaits(chatWaits(merges.list(), carryOnWatch.list()))
   const carryOnTimer = setInterval(() => void carryOns?.tick().catch(() => {}), CARRY_ON_TICK_MS)
   void whenOnline().then(() => carryOns?.tick().catch(() => {}))
@@ -1539,6 +1569,7 @@ async function start(): Promise<void> {
     tidy,
     merges,
     carryOns: carryOnWatch,
+    snoozes: snoozeWatch,
     state,
     commands,
     clipboard,
@@ -1643,6 +1674,7 @@ async function start(): Promise<void> {
     clearInterval(prTimer)
     clearInterval(mergeTimer)
     clearInterval(carryOnTimer)
+    snoozeWatch.stop()
     for (const timer of freeTimers) clearTimeout(timer)
     tidy.stop()
     clearInterval(scheduleTimer)

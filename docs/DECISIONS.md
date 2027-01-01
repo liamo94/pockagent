@@ -5218,6 +5218,41 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     toast, notes when (`chats.unarchived_at`), and the time counts from then if that's later than
     its last message. Without that, a chat you'd just brought back was archived again the next
     day, with the same toast.
+- **Snooze** (1 Jan 2027, Liam: "a Snoozed accordion", "automatically moved to top when back",
+  "set times, or custom", unsnooze from Snoozed, a notification, and the times in Settings).
+  - **Snoozed sits at the end of the list, above Done, not held at the bottom with it.** Done is
+    held there by a sticky box the rows are cut off at; two headers in it put one section's chats
+    under the other's header. In the flow, Snoozed reads as the list's last section and opens
+    where it is.
+  - **Main wakes them, not the window** (`core/chats/snoozes.ts`), unlike Move old chats to Done:
+    a snooze is a reminder, so it has to come back, and notify, with the window hidden. One
+    timer for the next chat due, never longer than an hour, and a look when the Mac wakes.
+  - **Back at the top** by `unsnoozed_at` counting as its newest activity (`last_active_at`), so
+    every list that sorts by that agrees, its time says "now", and Move old chats to Done counts
+    from then. Undo of a snooze clears it without that, so the chat goes back where it was.
+  - **A tool starting to wait for your answer brings it back early,** without the snooze
+    notification (the card's own says it). Only as the wait starts: a chat you snooze while a card
+    waits stays snoozed. A failed reply doesn't bring it back: it can wait.
+  - **Keep chats never erases a snoozed chat** while it waits, as with a bookmarked one: you've
+    said you'll come back to it. Sending a message in it
+    unsnoozes it, as it does a done chat; pockagent's own (Carry on when done) doesn't.
+  - **Times are words** ("in 3 hours", "today 18:00", "saturday 9:00", `shared/snooze.ts`), the
+    same words Pick a time… reads, so Settings needs no pickers and a time like "This evening"
+    is left out once it's gone for the day. Two at the same moment (tomorrow morning and this
+    weekend, on a Friday) show once.
+  - **A time must be at least a minute ahead** and at most ten years in the parser (`snoozeable`),
+    so a choice isn't gone before you pick it. Main checks it's a real time still ahead, within ten
+    years: a choice picked a moment after the menu worked it out is fine. The window says a gone
+    time before the chat leaves the list, and toasts only once it's snoozed.
+  - **"This weekend"** is Saturday at 9:00 during the week; on a Saturday, today at 9:00 if that's
+    ahead, else Sunday's; on a Sunday, today's, or not offered once it's gone. Never next weekend.
+  - **A bookmarked chat stays in Bookmarks while snoozed**, on its ⌘ number, so the others' numbers
+    don't move; it's only out of the chat list.
+  - **A temporary chat can't be snoozed:** it's in no list, and gone once you leave it. Snoozing a
+    done chat takes it out of Done. Marking a snoozed chat done moves it to Done and keeps its time
+    hidden, so Undo (or Not done) snoozes it again, unless its time passed meanwhile.
+  - **The notification** shows unless you're in pockagent (the window showing with the keyboard),
+    since a reminder you don't see is no reminder; other notifications show only while hidden.
 - **Bookmarked chats** (27 Dec 2026, Liam's choices, all as recommended; until then pinned chats,
   11.1): a chat you mark to find again, the same mark as a message's or an image's bookmark.
   - **Why not Pinned any more** (Liam): a Pinned section at the top of the sidebar grew hard to

@@ -66,6 +66,12 @@ What's new in each version of pockagent, newest first.
 
 ### Chat list, Settings and the window
 
+- Snooze a chat, as with an email: right-click it (or its ⋯ menu) → Snooze, and pick Later today,
+  This evening, Tomorrow morning, This weekend or Next week, or Pick a time… to type one like
+  "friday 3pm", "in 2 hours" or "12 jan". It's also in ⌘K and on the bar for chats you've
+  selected. The chat moves to Snoozed at the end of the chat list, and at that time it comes back
+  to the top, marked unread, with a notification. Unsnooze one from its row to bring it back now.
+  Change the times on offer in Settings → Chat → Snooze times.
 - A chat waiting for its pull request to merge when green says so in the chat list, ⌘K and the
   menu bar: an hourglass and "Waiting on #606's checks · 12m", "#606 is in main's merge queue" and
   so on, apart from a reply that's running. When the merge is waiting on you instead (a failed

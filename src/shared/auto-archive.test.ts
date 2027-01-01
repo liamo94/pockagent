@@ -13,10 +13,11 @@ describe('archiving by itself (11.13)', () => {
     expect(chatsToArchive(chats, now, 30 * day, new Set()).map((c) => c.id)).toEqual(['old'])
   })
 
-  it('leaves pinned and temporary chats, and ones the window still has something for', () => {
+  it('leaves pinned, temporary and snoozed chats, and ones the window still has something for', () => {
     const chats = [
       chat('pinned', 40, { pinned: 0 }),
       chat('temporary', 40, { temporary: true }),
+      chat('snoozed', 40, { snoozedUntil: now + day }),
       chat('draft', 40),
       chat('old', 40),
     ]

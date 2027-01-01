@@ -215,6 +215,21 @@ describe('the tools for your chats', () => {
     ])
   })
 
+  it('says when a snoozed chat comes back, in a search', async () => {
+    const { run, chats } = setup()
+    chats.get('lisbon')!.snoozedUntil = new Date(2027, 0, 8, 9, 30).getTime()
+    expect(await run('find_chats', { query: 'tram' })).toEqual([
+      {
+        id: 'lisbon',
+        title: 'Lisbon in spring',
+        lastUsed: '2026-12-20',
+        done: false,
+        snoozedUntil: expect.stringMatching(/^2027-01-08 09:30 [+-]\d\d:\d\d$/),
+        match: 'the tram up the hill',
+      },
+    ])
+  })
+
   it('reads a chat’s summary, or all of it cut short, as outside text', async () => {
     const { tools, run } = setup()
     expect(await run('read_chat', { chatId: 'lisbon' })).toBe('“Lisbon in spring”, summarised:\n\nSummary of lisbon.')

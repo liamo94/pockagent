@@ -76,6 +76,7 @@ import { setFold, type OpenFolds } from '@shared/open-folds'
 import { archivedMessage, AUTO_ARCHIVE_LOOK, autoArchiveEvery, chatsToArchive } from '@shared/auto-archive'
 import { NO_SELECTION, type ChatSelection } from '@shared/chat-selection'
 import { archiveChatsAfter } from '@shared/settings'
+import { snoozeLabel } from '@shared/snooze'
 import { chatCreated, NO_HISTORY, stepHistory, visit, type ChatHistory } from '@shared/chat-history'
 import {
   chatsToKeep,
@@ -114,6 +115,7 @@ export type PalettePage =
   | 'running'
   | 'rename'
   | 'tags'
+  | 'snooze'
   | 'export'
   | 'saved'
   | 'bookmarks'
@@ -331,6 +333,8 @@ interface State {
   restoring: BackupChoice[] | null
   /** Chats picked in the sidebar with ⌘-click, ⇧-click or ⌘A (11.8), to act on together. */
   chatSelection: ChatSelection
+  /** The chats ⌘K's Snooze acts on, if a row or a selection opened it; else the chat on screen. */
+  snoozing: string[] | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
   /** Messages sent while a reply streams, per chat, to go when it's free. */
@@ -648,6 +652,13 @@ interface Actions {
   setChatSelection(selection: ChatSelection): void
   /** Archives several chats, or takes them out of Done (11.8), with one Undo. */
   archiveChats(chats: Chat[], archived: boolean): void
+  /**
+   * Snoozes chats until `until` (shared/snooze.ts), or with null brings snoozed ones back now, at
+   * the top, with one Undo.
+   */
+  snoozeChats(chats: Chat[], until: number | null): void
+  /** Opens ⌘K's Snooze for these chats, a row's or a selection's, not the chat on screen. */
+  snoozeWith(chats: Chat[]): void
   /**
    * Bookmarks several chats, after the bookmarked ones in the order given, or takes their bookmarks
    * off, with one Undo.
@@ -1449,6 +1460,7 @@ export const useStore = create<StoreState>()((set, get) => {
     importing: null,
     restoring: null,
     chatSelection: NO_SELECTION,
+    snoozing: null,
     messages: {},
     contextSize: null,
     dismissedWarnings: {},
@@ -1735,7 +1747,11 @@ export const useStore = create<StoreState>()((set, get) => {
       set((s) => (s.expanded ? { sidebarHidden: !s.sidebarHidden } : { sidebarModal: !s.sidebarModal, view: 'chat' })),
     searchChats: () => set({ sidebarHidden: false, view: 'chat', chatSearchWanted: true }),
     openPalette: (page = null, query, messageId) =>
-      set({ palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) } }),
+      set({
+        palette: { page, ...(query ? { query } : {}), ...(messageId ? { messageId } : {}) },
+        // Snooze acts on the chat on screen, unless snoozeWith opened it for others.
+        snoozing: null,
+      }),
     closePalette: () => set({ palette: null }),
     togglePalette: () => set((s) => ({ palette: s.palette ? null : { page: null } })),
     dismissClipboardOffer: () => set({ clipboardOffer: null }),
@@ -2009,6 +2025,47 @@ export const useStore = create<StoreState>()((set, get) => {
       toast(`Marked ${countOf(ids.length, 'chat')} ${archived ? 'done' : 'not done'}.`, {
         action: { label: 'Undo', onClick: () => reportErrors(api.chats.setArchived(ids, !archived)) },
       })
+    },
+
+    snoozeChats(chats, until) {
+      const changing = chats.filter((c) => !c.temporary && (until !== null || c.snoozedUntil !== null))
+      set({ chatSelection: NO_SELECTION })
+      if (changing.length === 0) return
+      const ids = changing.map((c) => c.id)
+      // A time that's gone (a choice left open past it) is said now, before the chat leaves.
+      if (until !== null && until <= Date.now()) {
+        toast.error('That time has gone. Pick another.')
+        return
+      }
+      const what = changing.length === 1 ? `“${changing[0]!.title}”` : countOf(changing.length, 'chat')
+      // Undo puts each back: done, snoozed till its old time, or where it was in the list.
+      const undo = (): void => {
+        for (const c of changing) {
+          // Done when it was, so it keeps its place in Done and its tidy-up's wait.
+          if (c.archivedAt) {
+            reportErrors(api.chats.setArchived([c.id], true, c.archivedAt))
+            continue
+          }
+          if (c.snoozedUntil === null) reportErrors(api.chats.snooze([c.id], null, false))
+          else if (c.snoozedUntil > Date.now()) reportErrors(api.chats.snooze([c.id], c.snoozedUntil))
+          // Its old time passed meanwhile: it comes back, as that snooze would have brought it.
+          else reportErrors(api.chats.snooze([c.id], null))
+        }
+      }
+      // Said once it's done, so a refusal isn't followed by "Snoozed".
+      api.chats.snooze(ids, until).then(
+        () => {
+          if (until !== null && ids.includes(get().currentChatId ?? '')) void get().openChat(null)
+          toast(until === null ? `Unsnoozed ${what}.` : `Snoozed ${what} until ${snoozeLabel(until)}.`, {
+            action: { label: 'Undo', onClick: undo },
+          })
+        },
+        (error: Error) => toast.error(error.message),
+      )
+    },
+
+    snoozeWith(chats) {
+      set({ snoozing: chats.map((c) => c.id), palette: { page: 'snooze' } })
     },
 
     bookmarkChats(chats, on) {

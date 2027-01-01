@@ -87,6 +87,16 @@ export function notifyChecks(chat: Chat, pr: number, notice: ChecksNotice, onCli
   notification.show()
 }
 
+/** A snoozed chat came back (shared/snooze.ts). Clicking it opens the chat. */
+export function notifySnoozeOver(chat: Chat, onClick: () => void): void {
+  if (!Notification.isSupported()) return
+  const notification = new Notification({ title: chat.title, body: 'Back from snooze.' })
+  notification.on('click', onClick)
+  notification.on('close', () => shown.delete(notification))
+  shown.add(notification)
+  notification.show()
+}
+
 /** A merge when green ended (15.6) while the window was hidden: merged, cancelled or given up. */
 export function notifyMerge(chat: Chat, request: MergeRequest, onClick: () => void): void {
   if (!Notification.isSupported()) return

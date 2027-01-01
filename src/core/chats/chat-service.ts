@@ -472,8 +472,10 @@ export class ChatService {
       const fallback = firstLine(text, 50) || attachments[0]?.name || 'New chat'
       await store.updateChat(chatId, { title: fallback })
     }
-    // Carrying on in an archived chat brings it back to the list, where you can find it again.
+    // Carrying on in an archived chat brings it back to the list, where you can find it again, and
+    // so does carrying on in a snoozed one: you're back on it.
     if (chat?.archivedAt) await store.setArchived(chatId, false)
+    if (chat?.snoozedUntil && !by) await store.setSnoozed([chatId], null)
     this.runner.start(chatId, {
       quick,
       alongside,
@@ -1271,6 +1273,16 @@ export class ChatService {
   /** Call when the window appears. */
   markSeen(): void {
     this.statuses.markSeen()
+  }
+
+  /**
+   * A snoozed chat came back (core/chats/snoozes.ts): unread, as a new reply is, unless you're
+   * looking at it or something's already showing. Says whether you weren't looking.
+   */
+  cameBack(chatId: string): boolean {
+    if (this.statuses.isSeen(chatId)) return false
+    if (!this.statuses.get(chatId)) this.statuses.set(chatId, { type: 'unread' })
+    return true
   }
 
   getStatuses(): Record<string, ChatStatus> {

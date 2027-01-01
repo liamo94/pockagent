@@ -21,6 +21,7 @@ import type { ConflictFixer } from '@core/folders/conflict-fixer'
 import type { FolderHolds } from '@core/folders/folder-holds'
 import type { MergeWatch } from '@core/folders/merge-watch'
 import type { CarryOnWatch } from '@core/chats/carry-on'
+import type { Snoozes } from '@core/chats/snoozes'
 import type { WorktreeTidy } from '@core/folders/worktree-tidy'
 import type { PluginLibrary } from '@core/ai/plugins/library'
 import type { ToolRegistry } from '@core/ai/tools/tool'
@@ -95,6 +96,8 @@ export interface AppContext {
   merges: MergeWatch
   /** Carry on when done (core/chats/carry-on.ts). */
   carryOns: CarryOnWatch
+  /** Brings snoozed chats back (core/chats/snoozes.ts). */
+  snoozes: Snoozes
   /** Folders whose branch pockagent is updating (15.8): no reply starts there meanwhile. */
   folderHolds: FolderHolds
   /** The chat's agent fixing an update's conflicts (15.9, core/folders/conflict-fixer.ts). */

@@ -20,6 +20,8 @@ import {
 } from 'react'
 import { flushSync } from 'react-dom'
 import {
+  AlarmClockIcon,
+  AlarmClockOffIcon,
   CircleCheckIcon,
   CircleXIcon,
   CircleIcon,
@@ -65,6 +67,7 @@ import { chatLink } from '@shared/deep-link'
 import { modelNameWithProvider, sameModel } from '@shared/model-ref'
 import { highlightedRow, inOrder, NO_SELECTION, selectRun, stepRow, toggleChat } from '@shared/chat-selection'
 import { sidebarOrder } from '@shared/recent-chats'
+import { DEFAULT_SNOOZE_TIMES, snoozeChoices, snoozeLabel, snoozeShort } from '@shared/snooze'
 import { parseSearch, passesHere, searchIn } from '@shared/search-filters'
 import { toAccelerator } from '@shared/shortcuts'
 import { sameTag } from '@shared/tags'
@@ -78,6 +81,9 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuShortcut,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import {
@@ -86,6 +92,9 @@ import {
   ContextMenuItem,
   ContextMenuSeparator,
   ContextMenuShortcut,
+  ContextMenuSub,
+  ContextMenuSubContent,
+  ContextMenuSubTrigger,
   ContextMenuTrigger,
 } from '@/components/ui/context-menu'
 import { Button } from '@/components/ui/button'
@@ -154,9 +163,64 @@ type MenuParts = {
   Item: ComponentType<{ onSelect?: (e: Event) => void; variant?: 'default' | 'destructive'; children: ReactNode }>
   Separator: ComponentType
   Shortcut: ComponentType<{ children: ReactNode }>
+  Sub: ComponentType<{ children: ReactNode }>
+  SubTrigger: ComponentType<{ children: ReactNode }>
+  SubContent: ComponentType<{ className?: string; children: ReactNode }>
 }
-const DROPDOWN: MenuParts = { Item: DropdownMenuItem, Separator: DropdownMenuSeparator, Shortcut: DropdownMenuShortcut }
-const CONTEXT: MenuParts = { Item: ContextMenuItem, Separator: ContextMenuSeparator, Shortcut: ContextMenuShortcut }
+const DROPDOWN: MenuParts = {
+  Item: DropdownMenuItem,
+  Separator: DropdownMenuSeparator,
+  Shortcut: DropdownMenuShortcut,
+  Sub: DropdownMenuSub,
+  SubTrigger: DropdownMenuSubTrigger,
+  SubContent: DropdownMenuSubContent,
+}
+const CONTEXT: MenuParts = {
+  Item: ContextMenuItem,
+  Separator: ContextMenuSeparator,
+  Shortcut: ContextMenuShortcut,
+  Sub: ContextMenuSub,
+  SubTrigger: ContextMenuSubTrigger,
+  SubContent: ContextMenuSubContent,
+}
+
+/**
+ * Snooze ▸ in a row's menu: your snooze times, each saying when, then Pick a time…, which opens
+ * ⌘K's Snooze for this chat to type one. The times are worked out as the menu opens.
+ */
+function SnoozeMenu({ chat, parts }: { chat: Chat; parts: MenuParts }) {
+  const { Sub, SubTrigger, SubContent } = parts
+  return (
+    <Sub>
+      <SubTrigger>
+        <AlarmClockIcon />
+        {chat.snoozedUntil ? 'Snooze again' : 'Snooze'}
+      </SubTrigger>
+      <SubContent className="min-w-52">
+        <SnoozeItems chat={chat} parts={parts} />
+      </SubContent>
+    </Sub>
+  )
+}
+
+/** Snooze ▸'s items, made each time it opens, so each time is worked out from then. */
+function SnoozeItems({ chat, parts: { Item, Separator } }: { chat: Chat; parts: MenuParts }) {
+  const times = useStore((s) => s.settings?.snoozeTimes ?? DEFAULT_SNOOZE_TIMES)
+  const [now] = useState(Date.now)
+  const { snoozeChats, snoozeWith } = useStore.getState()
+  return (
+    <>
+      {snoozeChoices(times, now).map((c) => (
+        <Item key={c.name + c.when} onSelect={() => snoozeChats([chat], c.at)}>
+          <span className="min-w-0 flex-1 truncate">{c.name}</span>
+          <span className="ml-4 text-xs text-muted-foreground">{snoozeLabel(c.at, now)}</span>
+        </Item>
+      ))}
+      <Separator />
+      <Item onSelect={() => snoozeWith([chat])}>Pick a time…</Item>
+    </>
+  )
+}
 
 /**
  * One chat in the list. Search results pass the matching text (if it wasn't the title) as
@@ -203,7 +267,7 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
   const current = isOpen && !picking
   const highlighted = useContext(HighlightedRow) === chat.id
   const { filter, deleteKeys, compact, models, usual, providers, accounts } = useContext(RowShared)
-  const { openChat, archive, unarchive, bookmarkChat, unbookmarkChat, deleteChat } = useStore.getState()
+  const { openChat, archive, unarchive, bookmarkChat, unbookmarkChat, deleteChat, snoozeChats } = useStore.getState()
   const tags = chat.tags.filter((t) => filter?.kind !== 'tag' || !sameTag(t, filter.name))
   const rename = useInlineEdit(chat.title, (title) => void api.chats.rename(chat.id, title))
   const renameInput = useRef<HTMLInputElement>(null)
@@ -282,84 +346,96 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
       </span>
     )
 
+  // The one-click button in the time's place: Unsnooze in Snoozed, else Mark done or not done.
+  const quickLabel = chat.snoozedUntil !== null ? 'Unsnooze' : chat.archivedAt ? 'Mark not done' : 'Mark done'
   // ⋯'s menu and right-click's (Liam's list) are the same items.
-  const items = ({ Item, Separator, Shortcut }: MenuParts): ReactNode => (
-    <>
-      <Item onSelect={rename.start}>
-        <PencilIcon />
-        Rename
-      </Item>
-      {!chat.temporary && (
-        <Item onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}>
-          <TagIcon />
-          Tags…
+  const items = (parts: MenuParts): ReactNode => {
+    const { Item, Separator, Shortcut } = parts
+    return (
+      <>
+        <Item onSelect={rename.start}>
+          <PencilIcon />
+          Rename
         </Item>
-      )}
-      {!chat.temporary && (
-        <Item
-          onSelect={() => {
-            void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
-          }}
-        >
-          <ArrowUpRightIcon />
-          Continue on…
-        </Item>
-      )}
-      {chat.pinned !== null ? (
-        <Item onSelect={() => unbookmarkChat(chat)}>
-          <BookmarkXIcon />
-          Remove bookmark
-        </Item>
-      ) : (
-        !chat.archivedAt &&
-        !chat.temporary && (
-          <Item onSelect={() => bookmarkChat(chat)}>
-            <BookmarkIcon />
-            Bookmark
+        {!chat.temporary && (
+          <Item onSelect={() => void openChat(chat.id).then(() => useStore.getState().openPalette('tags'))}>
+            <TagIcon />
+            Tags…
           </Item>
-        )
-      )}
-      {wait && (
-        <Item onSelect={() => stopChatWait(chat.id)}>
-          <CircleStopIcon />
-          Stop waiting
-        </Item>
-      )}
-      {chat.archivedAt ? (
-        <Item onSelect={() => unarchive(chat)}>
-          <CircleIcon />
-          Mark not done
-        </Item>
-      ) : (
-        <Item onSelect={() => archive(chat)}>
-          <CircleCheckIcon />
-          Mark done
-        </Item>
-      )}
-      {/* For another chat (paste the link into its composer and it's linked in), other apps, or
-          `pockagent open|ask --chat ID`. A temporary chat isn't saved, so neither would open it. */}
-      {!chat.temporary && (
-        <>
-          <Separator />
-          <Item onSelect={() => copyText(chatLink(chat.id), 'Link copied. Paste it into a chat to link this one.')}>
-            <LinkIcon />
-            Copy link
+        )}
+        {!chat.temporary && (
+          <Item
+            onSelect={() => {
+              void openChat(chat.id).then(() => useStore.getState().openPalette('continue'))
+            }}
+          >
+            <ArrowUpRightIcon />
+            Continue on…
           </Item>
-          <Item onSelect={() => copyText(chat.id, 'Chat ID copied.')}>
-            <HashIcon />
-            Copy ID
+        )}
+        {chat.pinned !== null ? (
+          <Item onSelect={() => unbookmarkChat(chat)}>
+            <BookmarkXIcon />
+            Remove bookmark
           </Item>
-        </>
-      )}
-      <Separator />
-      <Item variant="destructive" onSelect={() => deleteChat(chat)}>
-        <Trash2Icon />
-        Delete
-        {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
-        {deleteKeys && <Shortcut>{formatShortcut(deleteKeys)}</Shortcut>}
-      </Item>
-    </>
-  )
+        ) : (
+          !chat.archivedAt &&
+          !chat.temporary && (
+            <Item onSelect={() => bookmarkChat(chat)}>
+              <BookmarkIcon />
+              Bookmark
+            </Item>
+          )
+        )}
+        {wait && (
+          <Item onSelect={() => stopChatWait(chat.id)}>
+            <CircleStopIcon />
+            Stop waiting
+          </Item>
+        )}
+        {!chat.temporary && <SnoozeMenu chat={chat} parts={parts} />}
+        {chat.snoozedUntil !== null && (
+          <Item onSelect={() => snoozeChats([chat], null)}>
+            <AlarmClockOffIcon />
+            Unsnooze
+          </Item>
+        )}
+        {chat.archivedAt ? (
+          <Item onSelect={() => unarchive(chat)}>
+            <CircleIcon />
+            Mark not done
+          </Item>
+        ) : (
+          <Item onSelect={() => archive(chat)}>
+            <CircleCheckIcon />
+            Mark done
+          </Item>
+        )}
+        {/* For another chat (paste the link into its composer and it's linked in), other apps,
+          or `pockagent open|ask --chat ID`. A temporary chat isn't saved, so can't be opened. */}
+        {!chat.temporary && (
+          <>
+            <Separator />
+            <Item onSelect={() => copyText(chatLink(chat.id), 'Link copied. Paste it into a chat to link this one.')}>
+              <LinkIcon />
+              Copy link
+            </Item>
+            <Item onSelect={() => copyText(chat.id, 'Chat ID copied.')}>
+              <HashIcon />
+              Copy ID
+            </Item>
+          </>
+        )}
+        <Separator />
+        <Item variant="destructive" onSelect={() => deleteChat(chat)}>
+          <Trash2Icon />
+          Delete
+          {/* Delete has no keys of its own unless you give it some (Settings → Shortcuts). */}
+          {deleteKeys && <Shortcut>{formatShortcut(deleteKeys)}</Shortcut>}
+        </Item>
+      </>
+    )
+  }
   // The menu gives focus back to ⋯ or the row as it closes, which would leave the rename box unfocused.
   const keepRenameFocus = (e: Event): void => {
     if (rename.draft === null) return
@@ -500,15 +576,30 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
           {busy && status.since !== undefined && (
             <RunningTime since={status.since} className={cn('ml-1.5', makesWay)} />
           )}
-          {showsTime && (
-            <span
-              id={`${rowId}-time`}
-              className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}
-            >
-              <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
-              <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
-            </span>
-          )}
+          {/* A snoozed chat says when it comes back, not how long ago it was used. */}
+          {showsTime &&
+            (chat.snoozedUntil !== null ? (
+              <span
+                id={`${rowId}-time`}
+                title={`Snoozed until ${snoozeLabel(chat.snoozedUntil, now)}`}
+                className={cn(
+                  'ml-2 flex shrink-0 items-center gap-1 text-2xs text-muted-foreground tabular-nums',
+                  makesWay,
+                )}
+              >
+                <AlarmClockIcon aria-hidden className="size-3" />
+                <span aria-hidden>{snoozeShort(chat.snoozedUntil, now)}</span>
+                <span className="sr-only">Snoozed until {snoozeLabel(chat.snoozedUntil, now)}</span>
+              </span>
+            ) : (
+              <span
+                id={`${rowId}-time`}
+                className={cn('ml-2 shrink-0 text-2xs text-muted-foreground tabular-nums', makesWay)}
+              >
+                <span aria-hidden>{shortAgo(chat.lastActiveAt, now)}</span>
+                <span className="sr-only">{timeAgo(chat.lastActiveAt, now)}</span>
+              </span>
+            ))}
           {/* Mark done in one click (12.19), Mark not done on a done row, and ⋯: there while you point
             at the row or reach it with Tab, in the time's place. No width otherwise, but still there
             for VoiceOver and Tab. */}
@@ -529,18 +620,25 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
                 <TooltipTrigger asChild>
                   <button
                     type="button"
-                    aria-label={`${chat.archivedAt ? 'Mark not done' : 'Mark done'}: “${chat.title}”`}
+                    aria-label={`${quickLabel}: “${chat.title}”`}
                     onClick={(e) => {
                       e.stopPropagation()
-                      if (chat.archivedAt) unarchive(chat)
+                      if (chat.snoozedUntil !== null) snoozeChats([chat], null)
+                      else if (chat.archivedAt) unarchive(chat)
                       else archive(chat)
                     }}
                     className={ROW_BUTTON}
                   >
-                    {chat.archivedAt ? <CircleIcon className="size-3.5" /> : <CircleCheckIcon className="size-3.5" />}
+                    {chat.snoozedUntil !== null ? (
+                      <AlarmClockOffIcon className="size-3.5" />
+                    ) : chat.archivedAt ? (
+                      <CircleIcon className="size-3.5" />
+                    ) : (
+                      <CircleCheckIcon className="size-3.5" />
+                    )}
                   </button>
                 </TooltipTrigger>
-                <TooltipContent>{chat.archivedAt ? 'Mark not done' : 'Mark done'}</TooltipContent>
+                <TooltipContent>{quickLabel}</TooltipContent>
               </Tooltip>
             )}
             <span className="relative flex">
@@ -890,6 +988,8 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     searchBox.current?.focus()
   }
   const [showArchived, setShowArchived] = useState(false)
+  // Snoozed (shared/snooze.ts) folds away at the end of the list, above Done (Liam).
+  const [showSnoozed, setShowSnoozed] = useState(false)
   // Opened, Done goes to the list's top, so its chats show rather than open out of sight (Liam).
   // To where it sits in the list, under the last chat: it may be held at the bottom of the view,
   // where scrollIntoView() would take it as it is. The list is the rows' offsetParent.
@@ -924,13 +1024,17 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
 
   // The headings go by the day, so a list drawn before midnight says "Today" for today.
   const day = new Date(useMinute()).toDateString()
-  const { chats, listed, archived, headings } = useMemo(() => {
+  const { chats, listed, snoozed, archived, headings } = useMemo(() => {
     const chats = allChats.filter((c) => inFilter(c, filter, projects))
     const listed = sidebarOrder(chats)
+    // The soonest back first.
+    const snoozed = chats
+      .filter((c) => c.snoozedUntil !== null && !c.archivedAt && !c.temporary)
+      .sort((a, b) => a.snoozedUntil! - b.snoozedUntil!)
     const archived = chats.filter((c) => c.archivedAt && !c.temporary)
     // Date headings, keyed by the first chat under each.
     const headings = new Map(groupByDate(listed).map((g) => [g.items[0]!.id, g.label]))
-    return { chats, listed, archived, headings }
+    return { chats, listed, snoozed, archived, headings }
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `day`, so the headings start again at midnight
   }, [allChats, filter, projects, day])
   // Every row would say the same while the list shows one project or folder, so none do; a tag
@@ -958,8 +1062,12 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   }, [results, chats, listed, query, search.at, projects])
   // The rows in order, for ⇧-click's runs and ⌘A (11.8).
   const shown = useMemo(
-    () => (results ? found.map((f) => f.chat) : [...listed, ...(showArchived ? archived : [])]).map((c) => c.id),
-    [results, found, listed, archived, showArchived],
+    () =>
+      (results
+        ? found.map((f) => f.chat)
+        : [...listed, ...(showSnoozed ? snoozed : []), ...(showArchived ? archived : [])]
+      ).map((c) => c.id),
+    [results, found, listed, snoozed, showSnoozed, archived, showArchived],
   )
   // Each row's place in the list, which it tells VoiceOver.
   const position = useMemo(() => new Map(shown.map((id, i) => [id, i + 1])), [shown])
@@ -1017,8 +1125,17 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
   // The list draws only the rows near the screen (10x hunt), as the message list does: each chat
   // with the date heading over it, Done and what's under it, or a search's results.
   const entries = useMemo(
-    () => sidebarEntries({ found: results ? found : null, listed, archived, headings, showArchived }),
-    [results, found, listed, headings, archived, showArchived],
+    () =>
+      sidebarEntries({
+        found: results ? found : null,
+        listed,
+        snoozed,
+        archived,
+        headings,
+        showSnoozed,
+        showArchived,
+      }),
+    [results, found, listed, snoozed, headings, archived, showSnoozed, showArchived],
   )
   // The row with the keyboard, kept drawn while you scroll away from it (its rename box too). A ref,
   // not state: drawing the list again as a press moves the keyboard to a row would move rows
@@ -1223,6 +1340,25 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
 
   const renderEntry = (entry: Entry, index: number): ReactNode => {
     switch (entry.kind) {
+      case 'snoozed':
+        return (
+          // Like Done, but in the flow at the end of the list: it isn't held at the bottom.
+          <div role="listitem">
+            <button
+              type="button"
+              aria-expanded={showSnoozed}
+              aria-label={`Snoozed, ${snoozed.length} ${snoozed.length === 1 ? 'chat' : 'chats'}`}
+              onClick={() => setShowSnoozed(!showSnoozed)}
+              className="flex w-full items-center justify-between px-2 pt-3 pb-3 text-2xs font-medium text-muted-foreground hover:text-foreground"
+            >
+              Snoozed
+              <span className="flex items-center gap-1 tabular-nums">
+                {snoozed.length}
+                <ChevronRightIcon className={cn('size-3 transition-transform', showSnoozed && 'rotate-90')} />
+              </span>
+            </button>
+          </div>
+        )
       case 'done':
         return (
           // An item of its own, as a list holds only its items; not counted among the chats.
@@ -1402,7 +1538,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 )}
               </>
             ) : (
+              // Every chat snoozed: Snoozed says where they are.
               listed.length === 0 &&
+              snoozed.length === 0 &&
               (filter ? (
                 <EmptyState
                   title="No chats here yet"
@@ -1504,8 +1642,10 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
  * tag, export and delete them, each with one Undo. `all` picks every chat the list shows.
  */
 function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | null }) {
-  const { archiveChats, bookmarkChats, deleteChats, openPalette, setChatSelection } = useStore.getState()
+  const { archiveChats, bookmarkChats, deleteChats, openPalette, setChatSelection, snoozeChats, snoozeWith } =
+    useStore.getState()
   const archived = picked.every((c) => c.archivedAt)
+  const snoozed = picked.every((c) => c.snoozedUntil !== null)
   const bookmarked = picked.every((c) => c.pinned !== null)
   const action = (label: string, icon: ReactNode, run: () => void) => (
     <Button size="icon-xs" variant="ghost" aria-label={label} title={label} onClick={run}>
@@ -1541,6 +1681,9 @@ function SelectionBar({ picked, all }: { picked: Chat[]; all: (() => void) | nul
           ? action('Remove bookmarks', <BookmarkXIcon />, () => bookmarkChats(picked, false))
           : !archived && action('Bookmark', <BookmarkIcon />, () => bookmarkChats(picked, true))}
         {action('Tags…', <TagIcon />, () => openPalette('tags'))}
+        {snoozed
+          ? action('Unsnooze', <AlarmClockOffIcon />, () => snoozeChats(picked, null))
+          : action('Snooze…', <AlarmClockIcon />, () => snoozeWith(picked))}
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button size="icon-xs" variant="ghost" aria-label="Export…" title="Export…">

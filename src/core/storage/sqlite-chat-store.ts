@@ -388,6 +388,10 @@ export const MIGRATIONS = [
   `ALTER TABLE chats ADD COLUMN started_from TEXT;`,
   // How a project's chats get their own worktrees (15.1), as JSON: { own, setup, copy }.
   `ALTER TABLE projects ADD COLUMN worktrees TEXT NOT NULL DEFAULT '{}';`,
+  // Snoozed chats: when one comes back, or null; and when it last came back, which counts as its
+  // newest activity (CHAT_COLUMNS), so it's at the top of the list.
+  `ALTER TABLE chats ADD COLUMN snoozed_until INTEGER;
+   ALTER TABLE chats ADD COLUMN unsnoozed_at INTEGER;`,
 ]
 
 /**
@@ -502,13 +506,14 @@ class MessageTree {
 
 /**
  * Chat columns plus `last_active_at`: when its newest message was added, or when it was made if it
- * has none. The chat list sorts by this rather than `updated_at`, which a rename or a restore
- * also changes (sync needs it to).
+ * has none, or when it came back from a snooze if that's later (so it comes back at the top). The
+ * chat list sorts by this rather than `updated_at`, which a rename or a restore also changes (sync
+ * needs it to).
  */
-const CHAT_COLUMNS = `chats.*, COALESCE(
+const CHAT_COLUMNS = `chats.*, MAX(COALESCE(
   (SELECT latest.created_at FROM messages latest
    WHERE latest.chat_id = chats.id AND latest.deleted_at IS NULL ORDER BY latest.position DESC LIMIT 1),
-  chats.created_at) AS last_active_at`
+  chats.created_at), COALESCE(chats.unsnoozed_at, 0)) AS last_active_at`
 
 interface ChatRow {
   id: string
@@ -521,6 +526,7 @@ interface ChatRow {
   deleted_at: number | null
   archived_at: number | null
   unarchived_at: number | null
+  snoozed_until: number | null
   pinned: number | null
   tags: string
   system_prompt: string | null
@@ -747,6 +753,8 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   deletedAt: row.deleted_at,
   archivedAt: row.archived_at,
   unarchivedAt: row.unarchived_at,
+  // A done chat's snooze waits, hidden, until it's marked not done (setArchivedMany).
+  snoozedUntil: row.archived_at === null ? row.snoozed_until : null,
   tags: JSON.parse(row.tags) as string[],
   pinned: row.pinned,
   lastActiveAt: row.last_active_at,
@@ -1061,15 +1069,41 @@ export class SqliteChatStore implements ChatStore {
     await this.setArchivedMany([id], archived)
   }
 
-  async setArchivedMany(ids: string[], archived: boolean): Promise<void> {
+  async setArchivedMany(ids: string[], archived: boolean, at?: number): Promise<void> {
     const now = this.now()
     const update = this.db.prepare(
       archived
-        ? 'UPDATE chats SET archived_at = @now, updated_at = @now WHERE id = @id'
-        : 'UPDATE chats SET archived_at = NULL, unarchived_at = @now, updated_at = @now WHERE id = @id AND archived_at IS NOT NULL',
+        ? 'UPDATE chats SET archived_at = @at, updated_at = @now WHERE id = @id'
+        : `UPDATE chats SET archived_at = NULL, unarchived_at = @now, updated_at = @now,
+             snoozed_until = CASE WHEN snoozed_until > @now THEN snoozed_until END
+           WHERE id = @id AND archived_at IS NOT NULL`,
     )
-    this.db.transaction(() => ids.forEach((id) => update.run({ now, id })))()
+    this.db.transaction(() => ids.forEach((id) => update.run({ now, at: at ?? now, id })))()
     for (const id of ids) this.changed(id)
+  }
+
+  async setSnoozed(ids: string[], until: number | null, top = true): Promise<void> {
+    const now = this.now()
+    const update = this.db.prepare(
+      until !== null
+        ? 'UPDATE chats SET snoozed_until = @until, archived_at = NULL, updated_at = @now WHERE id = @id'
+        : top
+          ? `UPDATE chats SET snoozed_until = NULL, unsnoozed_at = @now, updated_at = @now
+             WHERE id = @id AND snoozed_until IS NOT NULL AND archived_at IS NULL`
+          : `UPDATE chats SET snoozed_until = NULL, updated_at = @now
+             WHERE id = @id AND snoozed_until IS NOT NULL AND archived_at IS NULL`,
+    )
+    this.db.transaction(() => ids.forEach((id) => update.run({ now, until, id })))()
+    for (const id of ids) this.changed(id)
+  }
+
+  async snoozedChats(): Promise<{ id: string; until: number }[]> {
+    return this.db
+      .prepare(
+        `SELECT id, snoozed_until AS until FROM chats
+         WHERE snoozed_until IS NOT NULL AND archived_at IS NULL AND deleted_at IS NULL`,
+      )
+      .all() as { id: string; until: number }[]
   }
 
   async setPinned(id: string, pinned: boolean): Promise<void> {
@@ -2640,13 +2674,14 @@ export class SqliteChatStore implements ChatStore {
 
   /**
    * Chats whose last message (or start, with none) is before `before`, deleted ones too unless not
-   * `deleted`. Pinned ones are kept (11.1), unless deleted.
+   * `deleted`. Pinned ones are kept (11.1), and snoozed ones, which you've said you'll come back
+   * to, unless deleted or done.
    */
   private unusedChats(before: number, deleted = true): string[] {
     const rows = this.db
       .prepare(
         `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats)
-         WHERE last_active_at < ? AND (pinned IS NULL OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
+         WHERE last_active_at < ? AND ((pinned IS NULL AND (snoozed_until IS NULL OR archived_at IS NOT NULL)) OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
       )
       .all(before) as { id: string }[]
     return rows.map((r) => r.id)
