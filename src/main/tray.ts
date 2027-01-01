@@ -9,7 +9,7 @@ import {
   type NativeImage,
   type Rectangle,
 } from 'electron'
-import { isBusy, needsYou, statusLabel, type ChatStatus } from '@shared/chat-status'
+import { isBusy, needsYou, statusLabel, waitsInBackground, type ChatStatus } from '@shared/chat-status'
 import type { ChatWait } from '@shared/waiting'
 import { formatRunning, timeAgo } from '@shared/format'
 import { bookmarksFirst } from '@shared/recent-chats'
@@ -120,7 +120,9 @@ export class TrayIcon {
       this.tray.setImage(icon(`waiting${bar}`))
       return
     }
-    if (states.some(isBusy)) {
+    // One waiting on commands it left running in the background doesn't blink: it waits, as a
+    // merge does, and its row has the hourglass.
+    if (states.some((s) => isBusy(s) && !waitsInBackground(s))) {
       if (!this.animation) this.animate(0)
       return
     }
@@ -187,11 +189,13 @@ export class TrayIcon {
           icon: icon(
             needsYou(status)
               ? 'dotAmber'
-              : status.type === 'unread'
-                ? 'dotGreen'
-                : isBusy(status)
-                  ? 'dotGreyTemplate'
-                  : 'warningRed',
+              : waitsInBackground(status)
+                ? 'hourglassSky'
+                : status.type === 'unread'
+                  ? 'dotGreen'
+                  : isBusy(status)
+                    ? 'dotGreyTemplate'
+                    : 'warningRed',
           ),
           click: () => this.actions.openChat(chat.id),
         })

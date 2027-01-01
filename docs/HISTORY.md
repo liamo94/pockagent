@@ -2238,4 +2238,7 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   process garbles the saved session), so he chose the simpler one: the reply stays open while the
   commands run, says so ("Waiting for “Run tests” to finish", Waiting's hourglass in the chat
   list), and Claude Code's turn with the result comes into it. A message you send meanwhile goes
-  straight in. #648
+  straight in. Its review fixed a reply that could wait for ever, a command that ends during the
+  last step (its turn is held for too), the menu bar, the status order, side questions (refused
+  in the background) and a reply holding a secret (it ends, as before), and found that Claude Code
+  keeps a session's first system prompt (ROADMAP). #648

@@ -1,6 +1,14 @@
 import { HourglassIcon, TriangleAlertIcon } from 'lucide-react'
 import { useState } from 'react'
-import { DONE_MS, isBusy, needsYou, STATUS_LABELS, statusLabel, type ChatStatus } from '@shared/chat-status'
+import {
+  DONE_MS,
+  isBusy,
+  needsYou,
+  STATUS_LABELS,
+  statusLabel,
+  waitsInBackground,
+  type ChatStatus,
+} from '@shared/chat-status'
 import { Spinner } from '@/components/ui/spinner'
 import { cn } from '@/lib/utils'
 
@@ -16,7 +24,7 @@ export function StatusDot({ status }: { status: ChatStatus | undefined }) {
   if (needsYou(status)) {
     return <span title={statusLabel(status)} className="size-2 shrink-0 rounded-full bg-amber-500" />
   }
-  if (status.type === 'replying' && status.activity?.type === 'waiting') {
+  if (waitsInBackground(status)) {
     return <HourglassIcon aria-label={statusLabel(status)} className="size-3 shrink-0 text-sky-600 dark:text-sky-400" />
   }
   if (isBusy(status)) {

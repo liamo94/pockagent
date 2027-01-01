@@ -153,11 +153,14 @@ that reply to end, and one of yours queued in the composer goes first.
 Claude Code has a wake-up of its own, for commands. A Bash call with `run_in_background` returns
 at once ("running in the background with ID …"), the model ends its turn, and Claude Code keeps
 the command running. When it ends, Claude Code starts the next turn itself, with the result as the
-message (a `task_notification`). That only happens while its input is open, so pockagent keeps the
-reply open past the turn's `result` while Claude Code lists anything running in the background
-(`background_tasks_changed`), and the next turn comes into the same reply (`runClaude` in
-`core/ai/harness/claude-code/cli.ts`). Meanwhile the chat says "Waiting for “Run tests” to
-finish…" rather than thinking: the model isn't running, only the command. Ending the reply and
+message (a `task_notification`). One that ends mid-turn has its result added to the next request
+instead, after the next tool's result; one that ends while the model writes its last words starts
+a turn right after. That only happens while its input is open, so pockagent keeps the reply open
+past the turn's `result` while Claude Code lists anything running in the background
+(`background_tasks_changed`) or a result is still to be read, and the next turn comes into the
+same reply (`runClaude` in `core/ai/harness/claude-code/cli.ts`). Meanwhile the chat says
+"Waiting for “Run tests” to finish…" rather than thinking: the model isn't running, only the
+command. Ending the reply and
 carrying on in a new one, as Carry on when done does, would have needed the same process to serve
 two replies, since two processes on one session garble it.
 

@@ -4,6 +4,25 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2027-01-01: Claude Code keeps a session's first system prompt; background commands
+
+Found while building waiting on a background command (Claude Code 2.1.352, Agent SDK 0.3.354):
+
+- **`prompt_snapshot`.** Claude Code saves the system prompt in the session's transcript and sends
+  that copy when the session is resumed or forked, ignoring `systemPrompt.append` from the new
+  run. Everything pockagent appends per reply (the chat's system prompt, the project's CLAUDE.md,
+  the work note, the worktree note) is fixed at a Claude Code chat's first reply. Not fixed yet:
+  in ROADMAP (Ongoing: working in a folder). The harness check now proves it, so an upgrade that
+  changes it shows up.
+- **Background tasks.** `background_tasks_changed` (a level, before `task_started`),
+  `task_started`/`task_updated` with `is_backgrounded`, and `task_notification` as a task ends. A
+  result that ends mid-turn goes into the next request; one that ends during the last step starts
+  a turn after the `result`, only while the input is open. pockagent keeps the reply open for both
+  (`runClaude`), and refuses `run_in_background` on a side question.
+
+See [harnesses](concepts/harnesses.md) and
+[agent loop](concepts/agent-loop.md#carrying-on-across-turns).
+
 ## 2026-12-31: Codex's review mode for /code-review
 
 `/code-review` in a Codex chat that works in a folder starts Codex's own review rather than a turn:

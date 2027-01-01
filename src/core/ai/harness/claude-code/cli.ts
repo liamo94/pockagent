@@ -322,9 +322,21 @@ function workOptions(
           hooks: [
             async (input) => {
               const { tool_name, tool_input } = input as { tool_name: string; tool_input: unknown }
+              const background = !!(tool_input as { run_in_background?: unknown })?.run_in_background
+              // A side question's answer ends with its turn, which would stop it. Refused rather
+              // than said in its system prompt: a fork answers with the session's, as first given.
+              if (background && work.aside) {
+                return {
+                  hookSpecificOutput: {
+                    hookEventName: 'PreToolUse' as const,
+                    permissionDecision: 'deny' as const,
+                    permissionDecisionReason: ASIDE_BACKGROUND_REFUSED,
+                  },
+                }
+              }
               // A command left running could read a secret's file later, unasked: none beside a
               // secret, and a reply that ran one can't ask for a secret (canUseTool).
-              if (tool_name === 'Bash' && (tool_input as { run_in_background?: unknown })?.run_in_background) {
+              if (tool_name === 'Bash' && background) {
                 if (secrets.held()) {
                   return {
                     hookSpecificOutput: {
@@ -422,6 +434,11 @@ export function editsOnlyHook(input: unknown, files: string[]): object {
 const BACKGROUND_REFUSED =
   'While a secret the user gave is in this reply, commands can’t run in the background: run it in the foreground.'
 
+/** Said to it of a command or subagent it runs in the background on a side question. */
+const ASIDE_BACKGROUND_REFUSED =
+  'This is a side question, whose answer ends with your turn, which would stop anything running in the ' +
+  'background: run it in the foreground.'
+
 /** Said to it of a secret it asks for after running a command in the background. */
 const SECRET_AFTER_BACKGROUND =
   'A command you ran in the background in this reply could read the secret while a command uses it, so it ' +
@@ -467,6 +484,13 @@ const WORK_NOTE =
   'pockagent keeps this reply open, and when the command finishes you get its result and carry on. So end your ' +
   'turn rather than waiting or checking on it. Never leave a server or watcher running in the background: the ' +
   'reply can’t finish until it ends, so the user would have to stop it.'
+
+/**
+ * How long a reply held open waits, once nothing runs in the background, for the turn Claude Code
+ * starts with their result. It comes at once; this is for one that never does (its result was read
+ * already, say), so the reply can't hang.
+ */
+const TURN_GRACE_MS = 10_000
 
 /**
  * A call Claude Code says a person must answer, which even Full access asks about: an ask rule of
@@ -935,8 +959,26 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         const command = taskCommand.get(task.id)
         return { ...task, ...(command && { command }) }
       })
-    // Its last turn ended with some still running: the reply reads on for the turn they'll start.
+    // Ones that ended with their result not yet read: Claude Code adds it to the next request, or
+    // starts a turn with it once the one running ends. A tool's result after it means a request
+    // went out with it; a turn starting reads it too.
+    const everLive = new Set<string>()
+    const unread = new Set<string>()
+    // Its last turn ended with some still running, or unread: the reply reads on for the turn
+    // they'll start.
     let holding = false
+    let grace: ReturnType<typeof setTimeout> | undefined
+    const release = (): void => {
+      clearTimeout(grace)
+      grace = undefined
+      holding = false
+      finished = true
+      waiting.wake?.()
+    }
+    // Nothing runs any more: the turn with their result should start now. If none does, end.
+    const awaitTurn = (): void => {
+      if (holding && !live.length && !grace) grace = setTimeout(release, TURN_GRACE_MS)
+    }
     const prompt = (async function* (): AsyncGenerator<SDKUserMessage> {
       yield { type: 'user', parent_tool_use_id: null, message: { role: 'user', content } }
       const stop = steers?.subscribe(() => waiting.wake?.())
@@ -961,6 +1003,10 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     })()
     /** Keeps track of what runs in the background, from the messages that say. */
     const track = (message: SDKMessage): void => {
+      if (message.type === 'user' && Array.isArray(message.message.content)) {
+        if (message.message.content.some((block) => block.type === 'tool_result')) unread.clear()
+        return
+      }
       if (message.type === 'assistant') {
         for (const block of message.message.content)
           if (block.type === 'tool_use' && block.name === 'Bash') {
@@ -977,12 +1023,16 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         if (message.is_backgrounded) secrets.noteBackground()
       } else if (message.subtype === 'task_updated' && message.patch.is_backgrounded) {
         secrets.noteBackground()
+      } else if (message.subtype === 'task_notification') {
+        if (everLive.has(message.task_id)) unread.add(message.task_id)
       } else if (message.subtype === 'background_tasks_changed') {
         live = message.tasks
           .filter((task) => !task.ambient)
           .map((task) => ({ id: task.task_id, description: task.description }))
+        for (const task of live) everLive.add(task.id)
         // One of several ended. Once they all have, the turn that starts says so (`init`).
         if (holding && live.length) work?.onWaiting?.(background())
+        awaitTurn()
       }
     }
     const session = query({
@@ -1019,26 +1069,38 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
             }
           }
           // A turn starts again (what they left running ended, or you sent something).
-          if (holding && message.type === 'system' && message.subtype === 'init') {
-            holding = false
-            work?.onWaiting?.(null)
+          if (message.type === 'system' && message.subtype === 'init') {
+            unread.clear()
+            if (holding) {
+              clearTimeout(grace)
+              grace = undefined
+              holding = false
+              work?.onWaiting?.(null)
+            }
           }
           // The task has its result: no more goes in, so the session can end. Unless what it left
-          // running in the background still runs, at work: the reply waits for the turn that
-          // starts when it ends.
+          // running in the background still runs, or ended during its last step, at work: the
+          // reply waits for the turn Claude Code starts with their result. Not beside a secret,
+          // which a command left running could read: the reply ends, and stops it, as before.
           if (message.type === 'result') {
-            holding = !!work && !work.aside && live.length > 0 && !abortController.signal.aborted
-            if (holding) work!.onWaiting?.(background())
-            else {
-              finished = true
-              waiting.wake?.()
-            }
+            holding =
+              !!work &&
+              !work.aside &&
+              (live.length > 0 || unread.size > 0) &&
+              !secrets.held() &&
+              !abortController.signal.aborted
+            if (holding) {
+              // Only ones that ended: their turn starts at once, with nothing to wait for between.
+              if (live.length) work!.onWaiting?.(background())
+              awaitTurn()
+            } else release()
           }
           yield message
         }
       } catch (error) {
         throw tooOld(error)
       } finally {
+        clearTimeout(grace)
         session.close()
         // The reply is over: the secrets you gave in it go.
         void secrets.clear()

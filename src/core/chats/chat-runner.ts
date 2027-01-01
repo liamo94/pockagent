@@ -1,6 +1,6 @@
 import { providerKind } from '@shared/accounts'
 import { seesImages } from '@shared/capabilities'
-import { needsYou, waitingOn, type Activity, type ChatStatus } from '@shared/chat-status'
+import { needsYou, waitingOn, waitsInBackground, type Activity, type ChatStatus } from '@shared/chat-status'
 import { documentFormat, documentType, type DocumentFormat } from '@shared/documents'
 import { folderName, shortPath } from '@shared/folders'
 import { answersKept } from '@shared/questions'
@@ -427,7 +427,7 @@ export class ChatRunner {
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
-      if (needsYou(status) || (status?.type === 'replying' && status.activity?.type === 'waiting')) continue
+      if (needsYou(status) || waitsInBackground(status)) continue
       run.slept = true
       run.controller.abort()
       stopped.push(chatId)
@@ -1533,11 +1533,7 @@ export class ChatRunner {
       approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
       // Its turn ended with commands still running in the background: the reply stays open for
       // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
-      onWaiting: (commands) =>
-        this.deps.statuses.doing(
-          chat.id,
-          commands ? { type: 'waiting', on: waitingOn(commands) } : { type: 'thinking' },
-        ),
+      onWaiting: (commands) => onEvent({ type: 'waiting', on: commands && waitingOn(commands) }),
       ...(editsOnly && { editsOnly }),
       ...modeNow(chat),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
@@ -1804,6 +1800,12 @@ export class ChatRunner {
       statuses.doing(chatId, activity)
     }
     const thinkingOrTool = (): Activity => [...running.values()].at(-1) ?? { type: 'thinking' }
+    // Waiting on commands it left running in the background. What the stream still brings from the
+    // turn before (it comes after the harness says it waits) doesn't say otherwise.
+    let waiting = false
+    const show = (activity: Activity): void => {
+      if (!waiting) doing(activity)
+    }
     return (event) => {
       if (event.type === 'sent') {
         reply.sent = event.reasoning
@@ -1812,6 +1814,13 @@ export class ChatRunner {
       if (event.type === 'step-usage') {
         reply.finished = reply.finished ? sumUsage(reply.finished, event.usage) : event.usage
         reply.written = ''
+        return
+      }
+      // Its turn ended with commands still running in the background, or a turn started again. Through
+      // `doing`, so what it does next says so even if it said the same before the wait.
+      if (event.type === 'waiting') {
+        waiting = !!event.on
+        doing(event.on ? { type: 'waiting', on: event.on } : thinkingOrTool())
         return
       }
       if (event.type === 'retrying') {
@@ -1825,20 +1834,20 @@ export class ChatRunner {
         retrying = false
         statuses.set(chatId, { type: 'replying' })
       }
-      if (event.type === 'reasoning') doing({ type: 'thinking' })
-      else if (event.type === 'text') doing({ type: 'writing' })
+      if (event.type === 'reasoning') show({ type: 'thinking' })
+      else if (event.type === 'text') show({ type: 'writing' })
       else if (event.type === 'tool-call') {
         const { toolName: name, summary, provider } = event
         const tool: Activity = { type: 'tool', name, ...(summary && { summary }), ...(provider && { provider }) }
         // One that's over already (a search the provider ran, input that didn't fit) isn't running.
         if (event.state !== 'done' && event.state !== 'error') running.set(event.toolCallId, tool)
-        doing(thinkingOrTool())
+        show(thinkingOrTool())
       } else if (
         event.type === 'tool-state' &&
         (event.state === 'done' || event.state === 'error' || event.state === 'denied') &&
         running.delete(event.toolCallId)
       ) {
-        doing(thinkingOrTool())
+        show(thinkingOrTool())
       }
       // Anything else arriving ends a thought, which says how long it took (12.13).
       if (event.type !== 'reasoning') send(parts.endThought())

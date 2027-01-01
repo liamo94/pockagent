@@ -367,7 +367,6 @@ function describeSent(
   return { icon: FileTextIcon, detail: formatBytes(a.size) }
 }
 
-/** "Rate limited. Retrying in 4s", counting down while a reply waits to try again. */
 /**
  * Under a reply whose turn ended with commands still running in the background: it carries on when
  * they end, or with what you send meanwhile. Stop stops them.
@@ -381,6 +380,7 @@ function WaitingFor({ on }: { on: string }) {
   )
 }
 
+/** "Rate limited. Retrying in 4s", counting down while a reply waits to try again. */
 function Retrying({ retry }: { retry: RetryNote }) {
   const [now, setNow] = useState(Date.now)
   useEffect(() => {
@@ -1048,6 +1048,7 @@ function AssistantMessage({
           messageId={message.id}
           parts={message.parts}
           streaming={streaming}
+          waiting={!!waitingOn}
           format={message.format}
           ending={replyEnding(message)}
           pictures={message.attachments}

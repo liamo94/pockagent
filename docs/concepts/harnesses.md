@@ -474,6 +474,10 @@ its docs say:
 - **Claude Code** adds its own system prompt blocks around yours: a billing header that names
   the caller (`cc_entrypoint`) and an environment block with the folder, the OS and the date. In
   a folder, it offers its whole toolset, including `AskUserQuestion` and subagents.
+- **Claude Code's system prompt is fixed at the session's first turn.** It saves it in the session
+  (a `prompt_snapshot`) and sends that copy on every resume and fork, whatever pockagent appends
+  later (2.1.352; the harness check shows a side question's own system prompt never arrives). So
+  what changes mid-chat can't go there: ROADMAP has the bug this makes.
 - **Codex** sends three or four developer messages before yours: its persona, the sandbox's rules,
   the skills it has and a `<tools>` list.
 - **Codex's newest models (GPT-6) get no tool definitions at all.** Their tools are built in, and

@@ -35,10 +35,15 @@ export type Activity =
   | { type: 'tool'; name: string; summary?: string; provider?: true }
   | { type: 'waiting'; on: string }
 
-/** What a reply waits for, from the commands it left running: "“Run tests”", "2 commands". */
-export function waitingOn(commands: { description: string }[]): string {
-  if (commands.length === 1) return `“${commands[0]!.description}”`
-  return `${commands.length} commands`
+/**
+ * What a reply waits for, from what it left running in the background (commands or subagents):
+ * "“Run tests”", its command line when it has no name, "2 background tasks".
+ */
+export function waitingOn(tasks: { description: string; command?: string }[]): string {
+  if (tasks.length !== 1) return `${tasks.length} background tasks`
+  const name = (tasks[0]!.description || tasks[0]!.command || '').trim()
+  if (!name) return 'a background task'
+  return `“${name.length > 60 ? `${name.slice(0, 59)}…` : name}”`
 }
 
 /** Shown under a reply while it waits to retry, e.g. "Rate limited. Retrying in 4s". */
@@ -61,6 +66,13 @@ export const isBusy = (
 /** Whether a tool in the chat is waiting for your answer (9.1). */
 export const needsYou = (status: ChatStatus | null | undefined): boolean =>
   status?.type === 'replying' && !!status.needsYou
+
+/**
+ * A running reply whose turn ended with commands still running in the background: it waits for
+ * them, so it shows as Waiting (an hourglass), not busy, though it's still running underneath.
+ */
+export const waitsInBackground = (status: ChatStatus | null | undefined): boolean =>
+  status?.type === 'replying' && status.activity?.type === 'waiting'
 
 /** A few words for menus and tooltips. */
 export const STATUS_LABELS: Record<ChatStatus['type'], string> = {

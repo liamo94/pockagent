@@ -3081,8 +3081,8 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       `run_in_background` is refused (the PreToolUse hook says why), and a reply that already ran
       one can't ask for a secret: the model is told to ask in a new reply. A task Claude Code says
       it moved to the background (a subagent, say) counts too (`is_backgrounded`). pockagent ends
-      the session with the reply, which stops its background commands; a reply stays open while
-      they run (below, "Waiting on a background command"), so the secret rule holds for as long.
+      the session with the reply, which stops its background commands. A reply holding a secret
+      doesn't stay open for them, as others do (below, "Waiting on a background command").
     - **A call that could read it asks, whatever lets it go otherwise.** One that names the path or
       the folder (as a path: pockagent's own code saying `'pockagent-secrets'` doesn't count), or any
       call while a secret's file is there for another, asks on its card, even in Full access, even
@@ -3812,27 +3812,43 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             runs that turn, but pockagent would have stopped reading; so the input stays open past a
             result while `background_tasks_changed` lists any (without `ambient` ones), and
             `toStreamParts` reads on, as it does after a message you sent while it worked.
+          - **One that ended during the last step counts too.** Its `task_notification` comes as it
+            ends, and Claude Code puts its result in the next request; with none to come (the model
+            was writing its last words) it starts a turn with it after the `result`. So a
+            notification with no tool's result after it holds the reply too (tried: the turn came at
+            once, with the result). If no turn starts within 10 seconds of nothing running
+            (`TURN_GRACE_MS`), the reply ends, so one whose result was read already can't hold it.
           - **Why not end the reply and carry on in a new one**, as Carry on when done does (Liam's
             first pick): the reply that carries on would need the same `claude` process, since a
             second one resuming the session while the first lives garbles it (tried: the later
             turn was lost). Handing a live process from one reply to the next raced, and every
             reply's cards, secrets, hooks and tools are wired into the process that started it.
           - **It says it waits, not thinks:** the status's activity is `waiting` ("Waiting for “Run
-            tests” to finish…", `waitingOn`), the chat list and ⌘K show Waiting's hourglass in
-            place of the spinner, and the reply has the line under its text, with no caret after
-            it, since nothing is being written. It's still a running
-            reply underneath: Stop stops the commands, Quit stops them as it stops any reply, and
-            Restart to Update waits. The Mac's sleep leaves it (`stopForSleep`): nothing is on the
-            network, and the commands carry on after it wakes.
+            tests” to finish…", or "2 background tasks", `waitingOn`). The chat list, ⌘K and the
+            menu bar show Waiting's hourglass in place of the spinner, the menu bar icon doesn't
+            blink, and the reply has the line under its text, with no step line or caret, since
+            nothing is being written. It's still a running reply underneath: Stop stops the
+            commands, Quit stops them as it stops any reply, and Restart to Update waits. The Mac's
+            sleep leaves it (`stopForSleep`): nothing is on the network, and the commands carry on
+            after it wakes.
+          - **In order with the reply.** The harness says it waits (`onWaiting`) before the last of
+            its turn has come through the stream, so the runner takes it as an event of the reply
+            (`waiting`), and until a turn starts again what the stream still brings doesn't change
+            the status.
           - **A message you send meanwhile goes in at once** and starts a turn, as in Claude Code's
             terminal and T3 Code (what you send while a reply works already went in at its next
             step). The reply then waits again if the commands still run.
           - **The model is told** (`WORK_NOTE`): end its turn rather than wait or check on it, and
             never leave a server or watcher running, as the reply can't finish until it ends.
-            Monitor, ScheduleWakeup and the like stay off (`OUTLIVES_REPLY`).
-          - **Only at work in a project.** A Claude Code chat with no project, or a side question,
-            has no running task to add to (`HarnessWork`), so its reply still ends with its turn and
-            stops what it left running, as before.
+            Monitor, ScheduleWakeup and the like stay off (`OUTLIVES_REPLY`). A chat started before
+            this keeps the old note, which said to run them in the foreground: Claude Code sends a
+            session the system prompt it first had (ROADMAP, Ongoing: working in a folder).
+          - **Only at work in a project, and never beside a secret.** A Claude Code chat with no
+            project has no running task to add to (`HarnessWork`), so its reply still ends with its
+            turn and stops what it left running. So does a reply holding a secret: a command left
+            running could read it during a later command. A side question, whose answer ends with
+            its turn, can't run one in the background at all: the hook refuses it, saying why. Its
+            system prompt couldn't say so, since a fork is sent the session's.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

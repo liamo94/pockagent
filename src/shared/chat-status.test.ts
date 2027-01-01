@@ -36,7 +36,12 @@ describe('statusLabel', () => {
 
   it('says what a reply waits for while commands it left in the background run', () => {
     expect(waitingOn([{ description: 'Run tests' }])).toBe('“Run tests”')
-    expect(waitingOn([{ description: 'Run tests' }, { description: 'Build' }])).toBe('2 commands')
+    // A subagent can be one of them, so they're tasks, not commands.
+    expect(waitingOn([{ description: 'Run tests' }, { description: 'Review the diff' }])).toBe('2 background tasks')
+    // No name: its command line, shortened; neither: what it is.
+    expect(waitingOn([{ description: '', command: 'pnpm test' }])).toBe('“pnpm test”')
+    expect(waitingOn([{ description: '', command: 'x'.repeat(80) }])).toBe(`“${'x'.repeat(59)}…”`)
+    expect(waitingOn([{ description: ' ' }])).toBe('a background task')
     const waiting = { type: 'waiting', on: '“Run tests”' } as const
     expect(statusLabel({ type: 'replying', activity: waiting })).toBe('Waiting for “Run tests” to finish…')
   })
