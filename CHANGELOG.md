@@ -87,6 +87,9 @@ What's new in each version of pockagent, newest first.
   the chat list shows an hourglass, and when the command finishes the agent gets the result and
   carries on in the same reply. A message you send meanwhile goes in at once, as in Claude Code.
   Stop stops the command too.
+- A Claude Code chat now follows its system prompt, persona and memory as they are now. Before,
+  it kept the ones it had at its first reply, so changing them in a chat already under way, or in
+  Settings, did nothing for that chat. Side questions (`/btw`) get their own instructions too.
 - A Claude Code reply that ran over three or more turns (a message you sent while it worked, say)
   no longer counts its first turns' tokens twice in its usage and cost.
 - Resizing the window while you're scrolled up in a chat keeps the text you were reading at the

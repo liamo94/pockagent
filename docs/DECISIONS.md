@@ -2995,10 +2995,12 @@ allow-forms` header the session adds: a page's `window.print()` had shown the Ma
       reads.
   - **Set up like your terminal:** your settings, the folder's CLAUDE.md, skills and permissions
     (`settingSources: user, project, local`), Claude Code's own system prompt with the chat's after
-    it. The project's agent files aren't added by pockagent then (Claude Code reads them). Its MCP
-    servers are Claude Code's for that folder as pockagent's answers have them (9.24), passed in
-    with `strictMcpConfig`; the folder's `.mcp.json` card asks first. The folder's own settings only
-    once you've trusted it in Claude Code's terminal (Review 3, below); until then `user` only, with
+    it, rendered fresh for every reply (`snapshot: false`) so a changed system prompt, persona or
+    memory reaches a chat already under way. The project's agent files aren't added by pockagent
+    then (Claude Code reads them). Its MCP servers are Claude Code's for that folder as pockagent's
+    answers have them (9.24), passed in with `strictMcpConfig`; the folder's `.mcp.json` card asks
+    first. The folder's own settings only once you've trusted it in Claude Code's terminal (Review
+    3, below); until then `user` only, with
     its CLAUDE.md sent by pockagent.
   - **Its session carries on:** each chat keeps Claude Code's session and the reply it got to
     (`chats.harness_session`); a message after that reply resumes it and sends only what you typed.

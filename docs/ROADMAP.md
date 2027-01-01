@@ -484,16 +484,6 @@ Add a provider when it's worth it, each in its own small PR (`core/ai/models/pro
 Follow-ups from the review of how pockagent works with Claude Code and Codex (17 December 2026),
 whose eight PRs are in HISTORY.md. Concept page for each: harnesses.
 
-- **Claude Code keeps a chat's first system prompt** (found 1 January 2027, in the review of
-  waiting on a background command; a bug). Claude Code 2.1.352 saves the system prompt in the
-  session (a `prompt_snapshot` in its transcript) and sends that copy on every resume, and to a
-  side question's fork. So after a Claude Code chat's first reply, what pockagent appends is
-  never seen again: the chat's system prompt or persona changed since, memory, the project's
-  CLAUDE.md as pockagent reads it, the worktree note, and `WORK_NOTE` (a chat started before an
-  update keeps the old one). The harness check proves it (the side question's own system prompt
-  never reaches the API). To do: find out whether it's deliberate (it keeps the prompt cache) and
-  whether an option turns it off; otherwise send what changed as a note on the message, as a
-  chat on your keys does with a changed system prompt.
 - **A link chip from your own `@`** (from the link-project note's review, 28 December 2026). In a
   chat with no project, a message that `@`-mentions a project (the `@` menu lists them) or names
   one in Settings → Projects offers "Link pockagent?" by the composer, before it's sent. Costs no

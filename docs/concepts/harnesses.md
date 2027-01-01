@@ -472,12 +472,17 @@ The requests are the interesting part. They show what a harness really sends, as
 its docs say:
 
 - **Claude Code** adds its own system prompt blocks around yours: a billing header that names
-  the caller (`cc_entrypoint`) and an environment block with the folder, the OS and the date. In
-  a folder, it offers its whole toolset, including `AskUserQuestion` and subagents.
-- **Claude Code's system prompt is fixed at the session's first turn.** It saves it in the session
-  (a `prompt_snapshot`) and sends that copy on every resume and fork, whatever pockagent appends
-  later (2.1.352; the harness check shows a side question's own system prompt never arrives). So
-  what changes mid-chat can't go there: ROADMAP has the bug this makes.
+  the caller (`cc_entrypoint`) and its instructions. The parts that change (the folder, the OS,
+  the date, git status) go as messages after your first one, not in the system prompt, so the
+  system prompt stays the same from reply to reply and the prompt cache holds. In a folder, it
+  offers its whole toolset, including `AskUserQuestion` and subagents.
+- **Claude Code records a session's system prompt at its first turn**, by default. It saves it in
+  the session (a `prompt_snapshot`) and sends that copy on every resume and fork, whatever the
+  next run appends (2.1.352). A prompt that changes mid-conversation loses the cache and, with
+  thinking, the model's earlier reasoning, which the record avoids. pockagent appends the chat's
+  system prompt, persona and memory, which you can change at any time, so it turns the record off
+  (`systemPrompt.snapshot: false`) and pays for a cache miss only when you change one. The harness
+  check shows a side question's own system prompt arriving.
 - **Codex** sends three or four developer messages before yours: its persona, the sandbox's rules,
   the skills it has and a `<tools>` list.
 - **Codex's newest models (GPT-6) get no tool definitions at all.** Their tools are built in, and

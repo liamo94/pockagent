@@ -90,7 +90,8 @@ Through the Agent SDK, which starts the `claude` you have installed
   `strictMcpConfig`, `settingSources`, `skills`, `persistSession`, `resume`, `forkSession` (a
   side question's fork, with `persistSession: false`, which the check says leaves the session as it
   was), `maxTurns`, the
-  `claude_code` system prompt preset with `append`, `permissionMode`, `canUseTool`, `hooks`
+  `claude_code` system prompt preset with `append` and `snapshot: false` (Claude Code otherwise
+  sends a session's first system prompt on every resume), `permissionMode`, `canUseTool`, `hooks`
   (`PreToolUse`), `effort`, `thinking` (`{ type: 'adaptive', display: 'summarized' }` and
   `{ type: 'disabled' }`), `includePartialMessages`, `abortController`, `cwd`, `env` and
   `pathToClaudeCodeExecutable`. `mcpServersDelivery` is left as the SDK's `'initialize'`, which

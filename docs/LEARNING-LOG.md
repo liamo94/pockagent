@@ -8,6 +8,24 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-01: why a harness freezes its system prompt
+
+- **The system prompt sits near the front of every request,** so changing one word of it throws
+  away the provider's cache for the whole conversation after it, which is then read again at full
+  price. With thinking, the model's earlier reasoning can go too when the prompt changes. Claude
+  Code avoids both by recording a session's system prompt at its first request and sending that
+  record ever after, until compaction.
+- **What changes goes in messages instead.** Claude Code sends the working folder, the OS, the
+  date and git status as messages after your first one. A message already sent never changes, so
+  the cache still holds, and the model reads them as a snapshot from the start ("the git status
+  at the start of the conversation").
+- **The trade-off is who can steer.** A frozen prompt suits instructions that never change. An app
+  that puts your choices there (a persona, memory) needs it fresh, and pays a cache miss only on
+  the reply after you change one. pockagent turns the record off for that reason; the measurement
+  showed Claude Code's own part never moves between replies, so nothing else is lost.
+
+See [prompt caching](concepts/prompt-caching.md) and [harnesses](concepts/harnesses.md).
+
 ## 2027-01-01: a harness can wake its own model (background commands)
 
 - **Claude Code does what Carry on when done does, for commands.** A command run in the

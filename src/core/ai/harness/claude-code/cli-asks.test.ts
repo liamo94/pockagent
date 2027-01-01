@@ -138,3 +138,24 @@ describe('a page in a chat with no project', () => {
     expect(call.allowed).toBeUndefined()
   })
 })
+
+describe('the system prompt of a chat at work', () => {
+  it('is rendered fresh on every run, so a resumed session gets the one given now', async () => {
+    const home = realpathSync(mkdtempSync(join(tmpdir(), 'cli-system-')))
+    folders.push(home)
+    const model = claudeCodeModel({ path: '/bin/claude', account: 'Pro plan', folder: home }, 'sonnet')
+    const run = (model as unknown as { runClaude: RunClaude }).runClaude
+    const work: HarnessWork = {
+      folder: home,
+      sessionId: 'session-1',
+      onSession: () => {},
+      approve: async () => ({ allow: true }),
+    }
+    run({ system: 'Answer as a pirate.', content: [{ type: 'text', text: 'Hi' }], work })
+    const options = seen.at(-1)!
+    expect(options.resume).toBe('session-1')
+    // Claude Code would otherwise send the session's first system prompt, whatever this run gave.
+    expect(options.systemPrompt).toMatchObject({ type: 'preset', preset: 'claude_code', snapshot: false })
+    expect((options.systemPrompt as { append: string }).append).toContain('Answer as a pirate.')
+  })
+})
