@@ -1105,10 +1105,15 @@ proposed order. A few pull requests each.
       the session, which stops the command; a restart can't bring it back, so the chat says so.
     - **Hard parts.** The model is a request-and-reply `LanguageModelV4`, so a turn nobody asked
       for needs another way in, through the chat's runner rather than `streamText`. Each waiting
-      chat keeps a `claude` process: measure its memory first. A turn after the reply read outside
-      text would be one nobody watches, so stop the commands then, as today, or ask, as Carry on
-      does (`asksAfterOutside`). The secret rule stays: no command in the background beside a
-      secret. After that, `WORK_NOTE` changes, and Monitor and ScheduleWakeup could come off
+      chat keeps a `claude` process. Measured 1 January 2027 (macOS footprint, Claude Code
+      2.1.352): 38 MB waiting after a short chat, 42 MB after one of about 286k tokens, against the
+      harness check's fake API; 57 MB and 86 MB for two real T3 Code sessions on the same Mac. The
+      command's shell adds about 3 MB, and idle it uses about 0.4% of one core. So five waiting
+      chats cost about 200 to 450 MB. Not measured: MCP servers you configured, which run as
+      its children and stay up with it. A turn after the reply read outside text would be one
+      nobody watches, so stop the commands then, as today, or ask, as Carry on does
+      (`asksAfterOutside`). The secret rule stays: no command in the background beside a secret.
+      After that, `WORK_NOTE` changes, and Monitor and ScheduleWakeup could come off
       `OUTLIVES_REPLY` for as long as the app runs.
     - **Then the button.** "Carry on when done" on a reply sitting in a long command calls
       `backgroundTasks(toolUseId)`: the command moves to the background, the reply ends and the
