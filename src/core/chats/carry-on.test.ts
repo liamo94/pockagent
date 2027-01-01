@@ -3,6 +3,7 @@ import type { PullRequestCheck } from '@shared/github'
 import type { CarryOn } from '@shared/waiting'
 import {
   CarryOnWatch,
+  CANT_ASK_GIVE_UP_MS,
   CHECKS_GIVE_UP_MS,
   HEAD_WAIT_MS,
   judgeChecks,
@@ -71,7 +72,9 @@ function watchWith({
   busy = () => false,
   send = vi.fn(async () => {}),
   gh,
+  exists = async (id: string) => id !== 'gone',
 }: Partial<{
+  exists: (id: string) => Promise<boolean>
   busy: (id: string) => boolean
   send: (id: string, text: string) => Promise<void>
   gh: CarryOnGitHub
@@ -86,7 +89,7 @@ function watchWith({
     save: (list) => (saved = list),
     changed,
     busy,
-    exists: async (id) => id !== 'gone',
+    exists,
     send,
     failed,
     now: () => now,
@@ -151,6 +154,50 @@ describe('CarryOnWatch', () => {
     await watch.tick()
     expect(send).not.toHaveBeenCalled()
     expect(list()[0]!.said).toBe('Couldn’t ask GitHub (timed out). It tries again in a minute.')
+  })
+
+  it('carries on, saying why, when GitHub hasn’t answered for half an hour', async () => {
+    const gh: CarryOnGitHub = {
+      view: async () => ({ ok: false, problem: 'failed', message: 'no pull requests found' }),
+      checks: async () => ({ ok: true, value: [] }),
+    }
+    const { watch, send, later } = watchWith({ gh })
+    watch.ask('c1', onChecks().on, 'merge it.')
+    await watch.tick()
+    later(CANT_ASK_GIVE_UP_MS - 1)
+    await watch.tick()
+    expect(send).not.toHaveBeenCalled()
+    later(1)
+    await watch.tick()
+    expect(send).toHaveBeenCalledWith(
+      'c1',
+      expect.stringMatching(/^pockagent couldn’t ask GitHub about #7 for half an hour: no pull requests found/),
+    )
+  })
+
+  it('waits on a newer push since it was asked, not the one pinned', async () => {
+    const gh: CarryOnGitHub = {
+      view: async () => ({ ok: true, value: open('newer22ccc') }),
+      checks: async () => ({ ok: true, value: [check('Tests', 'pending')] }),
+    }
+    const { watch, list } = watchWith({ gh })
+    watch.ask('c1', { ...onChecks().on, head: 'new1111bbb', was: 'old0000aaa' }, 'merge it.')
+    await watch.tick()
+    expect(list()[0]).toMatchObject({ said: 'Waiting for Tests.', on: { head: 'newer22ccc' } })
+  })
+
+  it('doesn’t send the wait of a chat marked done meanwhile', async () => {
+    let busy = true
+    let done = false
+    const { watch, send, list, later } = watchWith({ busy: () => busy, exists: async () => !done })
+    watch.ask('c1', { kind: 'time', minutes: 1 }, 'go on.')
+    later(60_000)
+    await watch.tick()
+    done = true
+    busy = false
+    await watch.free('c1')
+    expect(send).not.toHaveBeenCalled()
+    expect(list()).toEqual([])
   })
 
   it('holds the message while a reply runs, and sends it once the chat is free', async () => {

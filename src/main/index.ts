@@ -837,8 +837,9 @@ async function start(): Promise<void> {
             const url = `https://github.com/${repo}/pull/${number}`
             // The commit it waits on: one just pushed, which GitHub may not show yet, else GitHub's.
             const view = await mergeGh.view(folder, repo, number)
-            const head = view.ok ? ((await lastPush(folder, view.value.branch)) ?? view.value.head) : undefined
-            carryOns.ask(chatId, { kind: 'checks', folder, repo, pr: number, url, head }, then)
+            if (!view.ok) throw new Error(`Couldn’t ask GitHub about #${number}: ${view.message}`)
+            const head = (await lastPush(folder, view.value.branch)) ?? view.value.head
+            carryOns.ask(chatId, { kind: 'checks', folder, repo, pr: number, url, head, was: view.value.head }, then)
             return `once #${number}’s checks finish (${url})`
           },
           cancelCarryOn: (chatId) => !!carryOns?.cancel(chatId),
@@ -905,7 +906,8 @@ async function start(): Promise<void> {
       // A wait that settled while a reply ran goes once it ends, after a moment, so a message of
       // yours queued in the composer goes first.
       for (const wait of carryOns?.list() ?? [])
-        if (wait.ready && !isBusy(statuses[wait.chatId])) {
+        // A stuck one (its folder held, a spending limit) is left to the minute's look.
+        if (wait.ready && !wait.stuck && !isBusy(statuses[wait.chatId])) {
           const timer = setTimeout(() => {
             freeTimers.delete(timer)
             void carryOns?.free(wait.chatId).catch(() => {})
@@ -1135,7 +1137,7 @@ async function start(): Promise<void> {
     busy: (chatId) => chats.busy(chatId),
     exists: async (chatId) => {
       const chat = await store.getChat(chatId)
-      return !!chat && chat.deletedAt === null
+      return !!chat && chat.deletedAt === null && !chat.archivedAt
     },
     send: (chatId, text) => chats.send(chatId, text, [], { by: 'pockagent', woke: true }),
     failed: (chatId, message) =>

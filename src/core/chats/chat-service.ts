@@ -591,9 +591,11 @@ export class ChatService {
 
   /** The Mac is awake and back online (12.26): carries on each reply its sleep stopped, by itself. */
   async wake(): Promise<void> {
-    const chats = this.slept
-    this.slept = []
-    for (const chatId of chats) await this.carryOn(chatId).catch(() => {})
+    // Each stays slept (busy, for Carry on when done) till its reply has started again.
+    for (const chatId of [...this.slept]) {
+      await this.carryOn(chatId).catch(() => {})
+      this.slept = this.slept.filter((id) => id !== chatId)
+    }
   }
 
   /**

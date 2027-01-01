@@ -20,6 +20,8 @@ export const NO_CHECKS_WAIT_MS = 2 * 60_000
  * this it carries on, saying GitHub shows another (never pushed, say, or someone pushed over it).
  */
 export const HEAD_WAIT_MS = 10 * 60_000
+/** GitHub not answering this long (a wrong number, gh signed out): it carries on, saying so. */
+export const CANT_ASK_GIVE_UP_MS = 30 * 60_000
 /** The longest it waits on checks: past this it carries on anyway, saying they're still running. */
 export const CHECKS_GIVE_UP_MS = 6 * 60 * 60_000
 /**
@@ -47,7 +49,7 @@ export interface CarryOnDeps {
   changed(waits: CarryOn[]): void
   /** Whether a reply or a summary runs in the chat now: the new turn waits for it to end. */
   busy(chatId: string): boolean
-  /** Whether the chat is still there (not deleted): a wait for one that's gone is dropped. */
+  /** Whether the chat is still there, not deleted nor done: a wait for one that isn't is dropped. */
   exists(chatId: string): Promise<boolean>
   /**
    * Sends pockagent's message in the chat, which starts the new turn. Rejects when it can't, with
@@ -61,7 +63,7 @@ export interface CarryOnDeps {
 
 /** What carry_on_when_done asks for. */
 export type CarryOnAsk =
-  | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string }
+  | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string; was?: string }
   | { kind: 'time'; minutes: number }
 
 /** Where a wait on checks is: still going, or the message to send. */
@@ -128,7 +130,7 @@ export class CarryOnWatch {
     const on: CarryOn['on'] =
       ask.kind === 'time'
         ? { kind: 'time', at: now + Math.max(1, Math.min(MAX_MINUTES, Math.round(ask.minutes))) * 60_000 }
-        : { kind: 'checks', folder: ask.folder, repo: ask.repo, pr: ask.pr, url: ask.url, head: ask.head }
+        : { kind: 'checks', folder: ask.folder, repo: ask.repo, pr: ask.pr, url: ask.url, head: ask.head, was: ask.was }
     const wait: CarryOn = {
       id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       chatId,
@@ -185,10 +187,23 @@ export class CarryOnWatch {
     ])
     if (!view.ok || !checks.ok) {
       const { message } = !view.ok ? view : (checks as Extract<typeof checks, { ok: false }>)
-      return this.update(wait.id, { said: `Couldn’t ask GitHub (${message}). It tries again in a minute.` })
+      const failingSince = wait.on.failingSince ?? this.now()
+      if (this.now() - failingSince >= CANT_ASK_GIVE_UP_MS)
+        return this.fire(
+          wait,
+          carryOnText(wait, `pockagent couldn’t ask GitHub about #${pr} for half an hour: ${message}`),
+        )
+      return this.update(wait.id, {
+        on: { ...wait.on, failingSince },
+        said: `Couldn’t ask GitHub (${message}). It tries again in a minute.`,
+      })
     }
     const { state, head } = view.value
-    let on = wait.on
+    let on = wait.on.failingSince === undefined ? wait.on : { ...wait.on, failingSince: undefined }
+    // Pushed again since it was asked (by the model, or Merge when green updating the branch):
+    // that commit's checks are the ones to wait on now.
+    if (state === 'OPEN' && on.head && head !== on.head && on.was && head !== on.was)
+      on = { ...on, head, was: head, seenAt: undefined }
     // The checks GitHub lists are its head's: until that's the commit pushed, they're the old one's.
     if (state === 'OPEN' && on.head && head !== on.head) {
       const ours = on.head.slice(0, 7)
@@ -202,10 +217,8 @@ export class CarryOnWatch {
         ),
       )
     }
-    if (state === 'OPEN' && on.seenAt === undefined) {
-      on = { ...on, seenAt: this.now() }
-      this.update(wait.id, { on })
-    }
+    if (state === 'OPEN' && on.seenAt === undefined) on = { ...on, seenAt: this.now() }
+    if (on !== wait.on) this.update(wait.id, { on })
     const verdict = judgeChecks({ ...wait, on }, state, checks.value, this.now())
     if (verdict.kind === 'wait') return this.update(wait.id, { said: verdict.said })
     await this.fire(wait, verdict.text)
@@ -216,6 +229,8 @@ export class CarryOnWatch {
    * stopped, marked done or sent while GitHub was asked, it isn't sent.
    */
   private async fire(wait: CarryOn, text: string): Promise<void> {
+    // Marked done or deleted since, by any path (Move to new chat included): it goes, unsent.
+    if (!(await this.deps.exists(wait.chatId))) return void this.cancel(wait.id)
     const now = this.deps.load().find((w) => w.id === wait.id)
     if (!now) return
     if (this.deps.busy(wait.chatId)) return this.update(wait.id, { ready: text, stuck: undefined })

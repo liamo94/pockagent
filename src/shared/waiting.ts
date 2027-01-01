@@ -39,10 +39,23 @@ export interface CarryOn {
   /**
    * What it waits on. Checks are the ones on `head`, the commit the chat's folder last pushed to
    * the branch when it was asked, so a push GitHub hasn't shown yet isn't judged by the old
-   * commit's finished checks. `seenAt`: when GitHub first showed it.
+   * commit's finished checks; a newer push since is waited on instead. `seenAt`: when GitHub
+   * first showed it.
    */
   on:
-    | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string; seenAt?: number }
+    | {
+        kind: 'checks'
+        folder: string
+        repo: string
+        pr: number
+        url: string
+        head?: string
+        /** GitHub's head when it was asked: still showing it, GitHub hasn't caught up with `head`. */
+        was?: string
+        seenAt?: number
+        /** Since when GitHub couldn't be asked, each minute: past a while it carries on, saying so. */
+        failingSince?: number
+      }
     | { kind: 'time'; at: number }
   /** What it last heard, for the tooltip: "Waiting for Checks (Linux).". */
   said: string

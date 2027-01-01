@@ -3767,25 +3767,31 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             still running. The checks are the ones on the commit it was asked for: the folder's last
             push to the branch, when that's newer than any fetch (`lastPush`), else GitHub's head
             then. GitHub can take a moment to show a push, and until it does it lists the old
-            commit's finished checks, so it waits up to ten minutes for it (`HEAD_WAIT_MS`), then
-            carries on saying GitHub shows another; the two minutes for checks to start count from
-            when it's shown. pockagent looks every minute (`CARRY_ON_TICK_MS`), at launch and on
-            waking, so a timer that came due while it was closed or asleep goes at once. Waits are
-            in state.json (`carryOns`), one a chat: a new call replaces the old.
+            commit's finished checks, so while GitHub still shows the head it had when asked (`was`)
+            it waits, up to ten minutes (`HEAD_WAIT_MS`), then carries on saying GitHub shows
+            another; a newer push since (the model's, or Merge when green updating the branch) is
+            waited on instead. The two minutes for checks to start count from when it's shown. A
+            pull request GitHub can't find is refused when asked, and GitHub not answering for half
+            an hour (`CANT_ASK_GIVE_UP_MS`) carries on, saying so, rather than wait for ever.
+            pockagent looks every minute (`CARRY_ON_TICK_MS`), at launch and on waking, so a timer
+            that came due while it was closed or asleep goes at once. Waits are in state.json
+            (`carryOns`), one a chat: a new call replaces the old.
           - **The new turn** is pockagent's message ("#642’s checks finished, and Tests failed
             (link). You asked to carry on when this was done: …"), a text part `by: 'pockagent'`
             with `woke`, labelled From pockagent, with an ordinary reply (retried and undone as any,
             `byPockagent` false). A reply's own notification says when it's done, so there's no
             second one.
           - **A busy chat goes first.** Settled while a reply or summary runs, or a reply the Mac's
-            sleep stopped that carries on when it wakes, the message is kept (`ready`, "Carries on
-            after this reply") and sent 1.5 s after the chat is free (`CARRY_ON_FREE_MS`), so a
-            message of yours queued in the composer goes first; if yours started anyway, it waits
-            for that reply too. A send refused before anything was saved (the folder held while its
-            branch updates, a spending limit: `notStarted`) is kept too, "Carries on once it can",
-            tried each minute, with one toast. Any other failure is a toast, and the wait goes. Each
+            sleep stopped that carries on when it wakes (busy till that reply has started again),
+            the message is kept (`ready`, "Carries on after this reply") and sent 1.5 s after the
+            chat is free (`CARRY_ON_FREE_MS`), so a message of yours queued in the composer goes
+            first; if yours started anyway, it waits for that reply too. A send refused before
+            anything was saved (the folder held while its branch updates, a spending limit:
+            `notStarted`) is kept too, "Carries on once it can", tried each minute (not on every
+            status change), with one toast. Any other failure is a toast, and the wait goes. Each
             wait is read again just before it's sent, so one stopped, replaced or already sent while
-            GitHub was asked isn't.
+            GitHub was asked isn't, nor one whose chat was marked done or deleted by any path, Move
+            to new chat included.
           - **Asking first:** none, as for `merge_when_green`, except after the reply read outside
             text (`asksAfterOutside`), since a page could ask for a turn later that nobody watches.
             Not in a temporary chat; a chat with no project gets the timer only, with no word of
