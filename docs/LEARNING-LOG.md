@@ -8,6 +8,21 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-01: a harness can wake its own model (background commands)
+
+- **Claude Code does what Carry on when done does, for commands.** A command run in the
+  background returns at once ("running in the background with ID …"), and the model ends its
+  turn. Claude Code keeps the command running and its own process alive, and when the command
+  ends it starts the next turn itself, with the result as the message. Who wakes the model is the
+  harness, not the person.
+- **Only while the process lives.** The wait lives in the `claude` process, not in the model or
+  the saved session. pockagent closes that process when a reply ends, so the command dies and
+  nothing comes back. An app that wants the harness to wait for it has to keep the harness
+  running, which costs memory but no tokens.
+
+See [harnesses](concepts/harnesses.md) and
+[agent loop](concepts/agent-loop.md#carrying-on-across-turns).
+
 ## 2026-12-31: a model can't wait, so the app wakes it (Carry on when done)
 
 - **A model has no clock.** Between turns it doesn't exist: nothing runs, and nothing can wake

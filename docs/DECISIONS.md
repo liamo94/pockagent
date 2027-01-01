@@ -3797,6 +3797,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             Not in a temporary chat; a chat with no project gets the timer only, with no word of
             pull requests. Waiting on a shell command was left out (Liam): pockagent would run it
             outside the harness's own permission rules, again and again.
+          - **Claude Code's own background commands** don't have that problem (checked 1 January
+            2027): Claude Code runs them under its rules, the SDK reports each one
+            (`background_tasks_changed`, `task_notification`), and when one ends Claude Code starts
+            the next turn itself. But pockagent closes the session when the reply ends, which kills
+            them, so a reply that starts one never hears back. Keeping the session open while one
+            runs, and showing the chat as Waiting, is in ROADMAP under "Carry on when done, the
+            rest".
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends
