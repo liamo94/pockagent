@@ -4,6 +4,13 @@ What's new in each version of pockagent, newest first.
 
 ## Unreleased
 
+- Pick your terminal in Settings → General → Terminal: Terminal, iTerm, Ghostty or Warp,
+  whichever you have. Continue on… offers "claude in …" and "codex in …" in it, and "open in
+  terminal" in ⌘K lists it first. Ghostty and iTerm now open a new tab when they're already open,
+  rather than another window (Ghostty opened a second copy of itself, with its own Dock icon). The
+  first time, macOS asks whether pockagent may control that terminal. Warp can't be told to run
+  claude or codex, so with Warp picked they open in the next terminal you have.
+
 ## 0.9.7 (1 January 2027)
 
 ### What works differently

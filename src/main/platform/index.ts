@@ -1,3 +1,4 @@
+import type { TerminalId } from '@shared/terminals'
 import type { AppRef } from '@shared/types'
 import { mac } from './mac'
 import { notYet } from './not-yet'
@@ -61,10 +62,11 @@ export interface Platform {
   /** Where the app with this ID (macOS: bundle ID) is installed, or null. */
   appPath(appId: string): Promise<string | null>
   /**
-   * Opens a new Ghostty window in `folder`, running `command` (Continue on…, 8.8) or your shell
-   * (Open folder in…). Rejects if it can't.
+   * Opens `terminal` in `folder`, running `command` (Continue on…, 8.8) or your shell (Open folder
+   * in…): a new tab when it's already open and can make one (shared/terminals.ts), else a window.
+   * The first tab in each app asks you whether pockagent may control it. Rejects if it can't open.
    */
-  openInGhostty(folder: string, command?: string): Promise<void>
+  openInTerminal(terminal: TerminalId, folder: string, command?: string): Promise<void>
 
   /** The app in front before pockagent (10.1), or null. Never pockagent itself. */
   frontmostApp(): Promise<{ name: string; bundleId: string } | null>
@@ -108,7 +110,7 @@ const fallback: Platform = {
   },
   quarantine: async () => {},
   appPath: async () => null,
-  openInGhostty: async () => {
+  openInTerminal: async () => {
     throw new Error('Opening a terminal only works on macOS so far.')
   },
   frontmostApp: notYet,

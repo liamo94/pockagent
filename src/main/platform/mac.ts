@@ -11,7 +11,10 @@ import { afinfoSeconds } from '@shared/audio'
 import { isPrivateClipboard } from '../clipboard'
 import { BROWSERS } from '@shared/came-from'
 import { parseInstalledApps } from '@shared/apps'
+import { warpUrl } from '@shared/open-in'
+import { shellLine, shellWord, TERMINAL_NAMES, type TerminalId } from '@shared/terminals'
 import type { Platform } from './index'
+import { NotAllowed } from './not-allowed'
 
 const run = promisify(execFile)
 
@@ -114,6 +117,104 @@ const FINDER_SELECTION = `function run() {
   })
   return JSON.stringify(paths.filter(Boolean))
 }`
+
+/**
+ * A new tab in a running Ghostty (1.4 has AppleScript), in the folder given, running the command
+ * when there's one; "closed" when it isn't running, since a fresh one takes them as it starts.
+ */
+const GHOSTTY_TAB = `on run argv
+  if application id "com.mitchellh.ghostty" is not running then return "closed"
+  tell application id "com.mitchellh.ghostty"
+    set config to {initial working directory:item 1 of argv}
+    if (count of argv) > 1 then set config to config & {command:item 2 of argv}
+    if (count of windows) > 0 then
+      new tab in front window with configuration config
+    else
+      new window with configuration config
+    end if
+    activate
+  end tell
+  return "opened"
+end run`
+
+/**
+ * iTerm types what it's given into a new tab of its front window, into a new window when it's
+ * running with none (it stays open after its last closes), or into the window it opens as it starts
+ * when it wasn't running.
+ */
+const ITERM_TAB = `on run argv
+  set wasRunning to application id "com.googlecode.iterm2" is running
+  tell application id "com.googlecode.iterm2"
+    if wasRunning and (count of windows) > 0 then
+      tell current window to set newTab to (create tab with default profile)
+      set theSession to current session of newTab
+    else if wasRunning then
+      create window with default profile
+      set theSession to current session of current window
+    else
+      activate
+      repeat 50 times
+        if (count of windows) > 0 then exit repeat
+        delay 0.1
+      end repeat
+      if (count of windows) = 0 then create window with default profile
+      set theSession to current session of current window
+    end if
+    tell theSession to write text (item 1 of argv)
+    activate
+  end tell
+end run`
+
+/**
+ * Terminal has no tab command: `do script` opens a window, or uses the one it opens as it starts
+ * when it wasn't running, so there aren't two.
+ */
+const TERMINAL_WINDOW = `on run argv
+  set wasRunning to application id "com.apple.Terminal" is running
+  tell application id "com.apple.Terminal"
+    if wasRunning then
+      do script (item 1 of argv)
+    else
+      activate
+      repeat 50 times
+        if (count of windows) > 0 then exit repeat
+        delay 0.1
+      end repeat
+      if (count of windows) > 0 then
+        do script (item 1 of argv) in front window
+      else
+        do script (item 1 of argv)
+      end if
+    end if
+    activate
+  end tell
+end run`
+
+/**
+ * Runs one of the scripts above, waiting up to 2 minutes, as macOS asks you the first time. Throws
+ * NotAllowed when you said no (error -1743), else what went wrong.
+ */
+const terminalScript = async (terminal: TerminalId, script: string, ...args: string[]): Promise<string> => {
+  try {
+    return (await run('osascript', ['-e', script, ...args], { timeout: 120_000 })).stdout.trim()
+  } catch (error) {
+    const said = (error as { stderr?: string }).stderr ?? ''
+    // Anything else says what went wrong in a sentence, not osascript's whole command line.
+    if (!/-1743|Not authori[sz]ed to send Apple events/i.test(said)) {
+      const why = said
+        .trim()
+        .split('\n')
+        .pop()
+        ?.replace(/^\d+:\d+: execution error: /, '')
+      throw new Error(`Couldn’t open ${TERMINAL_NAMES[terminal]}${why ? `: ${why}` : '.'}`, { cause: error })
+    }
+    throw new NotAllowed(
+      `macOS didn’t let pockagent open ${TERMINAL_NAMES[terminal]}. ` +
+        'Allow it in System Settings → Privacy & Security → Automation.',
+      { cause: error },
+    )
+  }
+}
 
 /** Presses ⌘C for copySelection (PRESS_COPY). */
 async function pressCopy(): Promise<Copied> {
@@ -284,10 +385,45 @@ export const mac: Platform = {
     )
     return found?.stdout.split('\n').find((path) => path.endsWith('.app')) ?? null
   },
-  // A running Ghostty ignores arguments given to it, so a new one (-n) takes the folder and command.
-  openInGhostty: async (folder, command) => {
-    const then = command ? ['-e', command] : []
-    await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, ...then])
+  openInTerminal: async (terminal, folder, command) => {
+    switch (terminal) {
+      case 'ghostty': {
+        // A running Ghostty ignores arguments given to it, so it's asked for a tab. When it isn't
+        // running, or won't say (you said no, or turned off its macos-applescript setting), a new
+        // one (-n) takes the folder and command.
+        // Ghostty runs the command through a shell, so a path that needs quotes gets them. A plain
+        // one goes as it is: its `shell:` prefix doesn't work here (tried).
+        const shellCommand = command ? [shellWord(command)] : []
+        const tab = await terminalScript(terminal, GHOSTTY_TAB, folder, ...shellCommand).catch(() => null)
+        if (tab === 'opened') return
+        const then = command ? ['-e', command] : []
+        await run('open', ['-na', 'Ghostty', '--args', `--working-directory=${folder}`, ...then])
+        return
+      }
+      case 'warp':
+        // Its link opens a tab, but can't run anything (commandTerminal never gives it a command).
+        await run('open', [warpUrl(folder)])
+        return
+      case 'iterm':
+      case 'terminal': {
+        const bundleId = terminal === 'iterm' ? 'com.googlecode.iterm2' : 'com.apple.Terminal'
+        const running = await run('pgrep', ['-xq', terminal === 'iterm' ? 'iTerm2' : 'Terminal']).then(
+          () => true,
+          () => false,
+        )
+        // Given only a folder, `open -b` opens a window in it without needing to be scripted: for
+        // Terminal, a closed iTerm, and an open one that can't be (you said no to a tab).
+        const window = async (): Promise<void> => void (await run('open', ['-b', bundleId, folder]))
+        if (!command && (terminal === 'terminal' || !running)) return window()
+        const script = terminalScript(
+          terminal,
+          terminal === 'iterm' ? ITERM_TAB : TERMINAL_WINDOW,
+          shellLine(folder, command),
+        )
+        await (command ? script : script.catch(window))
+        return
+      }
+    }
   },
   // lsappinfo lists apps front to back, so this works whether or not pockagent's window has come
   // forward yet: the first that isn't pockagent.

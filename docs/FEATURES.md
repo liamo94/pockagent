@@ -490,9 +490,10 @@ pages, and Backspace goes back.
 - **Find file in folder…** (shipped, Liam, ⌘P). The linked folder's files in ⌘K, searched as `@`
   searches them: ↩ opens one in your editor, ⌘↩ attaches it, ⌘Y is Quick Look, and ↩ on a
   folder goes into it.
-- **More places to continue on** (Ongoing): Cursor, Terminal and iTerm.
-- **Your terminal, in a tab** (Ongoing, Liam). A default terminal in Settings for Open in and
-  Continue on…, and a new tab in Ghostty or iTerm when it's already open, rather than a window.
+- **More places to continue on** (Ongoing): Cursor.
+- **Your terminal, in a tab** (shipped, Liam). Settings → General → Terminal picks the one
+  Continue on…'s claude and codex open in, listed first for "open in terminal". Ghostty and iTerm
+  open a new tab when they're already open, rather than a window; Warp's link always did.
 - **More commands that take what you type** (Ongoing): System prompt ›, Find in chat ›.
 - **Each shortcut as a setting in ⌘K** (shipped, 12.19a): "shortcut for new chat" jumps to its row.
 - **⌘K's loose ends after the tidy** (Liam's list). OpenRouter's model names repeat the
