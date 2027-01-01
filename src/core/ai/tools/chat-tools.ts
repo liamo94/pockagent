@@ -149,6 +149,20 @@ const MODE_WORDS: Record<HarnessMode, string> = {
 /** When a chat was last used, for the model: a date it can say. */
 const when = (at: number): string => new Date(at).toISOString().slice(0, 10)
 
+/** A moment in the user's own time, with its offset, not UTC: "2027-01-08 09:30 +10:00". */
+function localTime(at: number): string {
+  const d = new Date(at)
+  const two = (n: number): string => String(n).padStart(2, '0')
+  const offset = -d.getTimezoneOffset()
+  const zone = `${offset < 0 ? '-' : '+'}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`
+  const day = `${d.getFullYear()}-${two(d.getMonth() + 1)}-${two(d.getDate())}`
+  return `${day} ${two(d.getHours())}:${two(d.getMinutes())} ${zone}`
+}
+
+/** When a snoozed chat comes back, for find_chats; nothing for one that isn't snoozed. */
+const comesBack = (chat: Chat | null): { snoozedUntil?: string } =>
+  chat?.snoozedUntil ? { snoozedUntil: localTime(chat.snoozedUntil) } : {}
+
 /**
  * The tools for a reply in `chat`. A chat that was itself started in the background doesn't get
  * start_chat, so a chat started by the model can't start another, and that one another.
@@ -404,7 +418,8 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     description:
       'Finds the user’s other chats by words in their titles or messages, or lists the most recent with an ' +
       'empty query. Returns each chat’s ID, title, when it was last used, whether it’s done, the matching ' +
-      'text, and for a chat the user snoozed (put away until a set time) `snoozedUntil`, when it comes back. ' +
+      'text, and for a chat the user snoozed (put away until a set time) `snoozedUntil`, when it comes back ' +
+      'in the user’s own time. ' +
       'Use it when the user mentions another chat, then read_chat to read one.',
     forPeople: { title: 'Find chats', about: 'Searches your chats' },
     inputSchema: z.object({ query: z.string().describe('Words to look for; empty for the latest chats.') }),
@@ -414,33 +429,27 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     describe: (input: { query: string }) => describeChatTool(FIND_CHATS_TOOL, input)!,
     execute: async ({ query }: { query: string }) => {
       const words = query.trim()
-      const chats = await deps.listChats()
-      // When a snoozed chat comes back, to the minute (UTC), as a search's results don't say.
-      const snoozed = new Map(
-        chats.flatMap((c) => (c.snoozedUntil ? [[c.id, new Date(c.snoozedUntil).toISOString().slice(0, 16)]] : [])),
-      )
-      const until = (id: string) => (snoozed.has(id) ? { snoozedUntil: snoozed.get(id)! } : {})
-      const found = words
-        ? (await deps.search(words)).map((r) => ({
+      if (words) {
+        const hits = (await deps.search(words)).filter((r) => r.chatId !== chat.id).slice(0, FOUND)
+        if (hits.length === 0) return 'No chats found.'
+        // A search's results don't say if a chat is snoozed: one look each, for the few shown.
+        return Promise.all(
+          hits.map(async (r) => ({
             id: r.chatId,
             title: r.title,
             lastUsed: when(r.lastActiveAt),
             done: r.archived,
-            ...until(r.chatId),
+            ...comesBack(await deps.getChat(r.chatId)),
             ...(r.snippet && { match: r.snippet.replace(/\[\[|\]\]/g, '') }),
-          }))
-        : chats
-            .filter((c) => !c.archivedAt)
-            .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
-            .map((c) => ({
-              id: c.id,
-              title: c.title,
-              lastUsed: when(c.lastActiveAt),
-              done: false,
-              ...until(c.id),
-            }))
-      const others = found.filter((c) => c.id !== chat.id).slice(0, FOUND)
-      return others.length > 0 ? others : 'No chats found.'
+          })),
+        )
+      }
+      const latest = (await deps.listChats())
+        .filter((c) => !c.archivedAt && c.id !== chat.id)
+        .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+        .slice(0, FOUND)
+        .map((c) => ({ id: c.id, title: c.title, lastUsed: when(c.lastActiveAt), done: false, ...comesBack(c) }))
+      return latest.length > 0 ? latest : 'No chats found.'
     },
   })
 

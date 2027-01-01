@@ -2040,10 +2040,12 @@ export const useStore = create<StoreState>()((set, get) => {
       const what = changing.length === 1 ? `“${changing[0]!.title}”` : countOf(changing.length, 'chat')
       // Undo puts each back: done, snoozed till its old time, or where it was in the list.
       const undo = (): void => {
-        const done = changing.filter((c) => c.archivedAt).map((c) => c.id)
-        if (done.length > 0) reportErrors(api.chats.setArchived(done, true))
         for (const c of changing) {
-          if (c.archivedAt) continue
+          // Done when it was, so it keeps its place in Done and its tidy-up's wait.
+          if (c.archivedAt) {
+            reportErrors(api.chats.setArchived([c.id], true, c.archivedAt))
+            continue
+          }
           if (c.snoozedUntil === null) reportErrors(api.chats.snooze([c.id], null, false))
           else if (c.snoozedUntil > Date.now()) reportErrors(api.chats.snooze([c.id], c.snoozedUntil))
           // Its old time passed meanwhile: it comes back, as that snooze would have brought it.

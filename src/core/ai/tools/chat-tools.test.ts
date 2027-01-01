@@ -217,14 +217,14 @@ describe('the tools for your chats', () => {
 
   it('says when a snoozed chat comes back, in a search', async () => {
     const { run, chats } = setup()
-    chats.get('lisbon')!.snoozedUntil = Date.UTC(2027, 0, 8, 9, 30)
+    chats.get('lisbon')!.snoozedUntil = new Date(2027, 0, 8, 9, 30).getTime()
     expect(await run('find_chats', { query: 'tram' })).toEqual([
       {
         id: 'lisbon',
         title: 'Lisbon in spring',
         lastUsed: '2026-12-20',
         done: false,
-        snoozedUntil: '2027-01-08T09:30',
+        snoozedUntil: expect.stringMatching(/^2027-01-08 09:30 [+-]\d\d:\d\d$/),
         match: 'the tram up the hill',
       },
     ])

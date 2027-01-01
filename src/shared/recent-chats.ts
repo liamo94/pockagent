@@ -7,12 +7,12 @@ import type { Chat } from './types'
 export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.snoozedUntil && !chat.temporary
 
 /**
- * The bookmarked chats in the chat list, in the order you put them (⌘B's Bookmarks): ⌘1 to ⌘9 open
- * the first nine. A chat's place is `chat.pinned`, named for the Pinned section they had until
- * they joined bookmarks.
+ * The bookmarked chats, in the order you put them (⌘B's Bookmarks): ⌘1 to ⌘9 open the first nine.
+ * Snoozed ones stay, so the others keep their numbers; done and temporary ones don't. A chat's
+ * place is `chat.pinned`, named for the Pinned section they had until they joined bookmarks.
  */
 export const bookmarkedChats = (chats: Chat[]): Chat[] =>
-  chats.filter((c) => isListed(c) && c.pinned !== null).sort((a, b) => a.pinned! - b.pinned!)
+  chats.filter((c) => !c.archivedAt && !c.temporary && c.pinned !== null).sort((a, b) => a.pinned! - b.pinned!)
 
 /** The chat list in the sidebar's order: newest first, as the store lists them in `chats`. */
 export const sidebarOrder = (chats: Chat[]): Chat[] => chats.filter(isListed)

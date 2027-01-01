@@ -211,8 +211,11 @@ export interface PockagentApi {
     /** Moves a chat out of the list without deleting it. Sending a message in it brings it back. */
     archive(chatId: string): Promise<void>
     unarchive(chatId: string): Promise<void>
-    /** Archives or unarchives several chats at once: archiving by itself (11.13) and its Undo. */
-    setArchived(chatIds: string[], archived: boolean): Promise<void>
+    /**
+     * Archives or unarchives several chats at once: archiving by itself (11.13) and its Undo. `at`
+     * is when they were done, for an Undo that puts one back as it was; else now.
+     */
+    setArchived(chatIds: string[], archived: boolean, at?: number): Promise<void>
     /**
      * Snoozes these chats until `until` (ms since the epoch), out of the list until then; null
      * brings them back now, at the top (shared/snooze.ts), or where they were with `top` false

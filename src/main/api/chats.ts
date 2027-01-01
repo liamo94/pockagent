@@ -342,10 +342,14 @@ export const chatsApi = ({
     carryOns.cancel(chatId)
     tidy.soon()
   },
-  unarchive: (chatId) => store.setArchived(chatId, false),
-  setArchived: async (chatIds, archived) => {
-    await store.setArchivedMany(chatIds, archived)
-    if (!archived) return
+  // Not done again: a snooze it had is back, so the timer may need to come sooner.
+  unarchive: async (chatId) => {
+    await store.setArchived(chatId, false)
+    void snoozes.check().catch(() => {})
+  },
+  setArchived: async (chatIds, archived, at) => {
+    await store.setArchivedMany(chatIds, archived, at)
+    if (!archived) return void snoozes.check().catch(() => {})
     for (const chatId of chatIds) carryOns.cancel(chatId)
     tidy.soon()
   },

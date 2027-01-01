@@ -46,7 +46,8 @@ export class WithTemporaryChats implements ChatStore {
   ]
   setArchived = (id: string, archived: boolean): Promise<void> => this.chat(id).setArchived(id, archived)
   /** A temporary chat is never archived: no list shows it. */
-  setArchivedMany = (ids: string[], archived: boolean): Promise<void> => this.saved.setArchivedMany(ids, archived)
+  setArchivedMany = (ids: string[], archived: boolean, at?: number): Promise<void> =>
+    this.saved.setArchivedMany(ids, archived, at)
   /** A temporary chat is never snoozed: no list shows it, and it's gone once you leave it. */
   setSnoozed = (ids: string[], until: number | null, top?: boolean): Promise<void> =>
     this.saved.setSnoozed(ids, until, top)

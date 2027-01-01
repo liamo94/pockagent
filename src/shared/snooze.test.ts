@@ -69,6 +69,16 @@ describe('snoozeAt', () => {
     expect(snoozeAt('this weekend', local(0, 3, 10))).toBeNull()
   })
 
+  it('reads today’s date, once its time has gone, as next year’s', () => {
+    expect(snoozeAt('1 jan', now)).toBe(local(0, 1, 9, 0, 2028))
+    expect(snoozeAt('1 jan 18:00', now)).toBe(local(0, 1, 18))
+    expect(snoozeAt('1/1', now)).toBe(local(0, 1, 9, 0, 2028))
+  })
+
+  it('reads tonight as today’s, never tomorrow night', () => {
+    expect(snoozeAt('tonight', local(0, 1, 21))).toBeNull()
+  })
+
   it('reads a time alone under a minute away as tomorrow’s', () => {
     expect(snoozeAt('10:01', now + 30_000)).toBe(local(0, 2, 10, 1))
   })

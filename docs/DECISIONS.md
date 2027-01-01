@@ -5183,8 +5183,11 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     time before the chat leaves the list, and toasts only once it's snoozed.
   - **"This weekend"** is Saturday at 9:00 during the week; on a Saturday, today at 9:00 if that's
     ahead, else Sunday's; on a Sunday, today's, or not offered once it's gone. Never next weekend.
+  - **A bookmarked chat stays in Bookmarks while snoozed**, on its ⌘ number, so the others' numbers
+    don't move; it's only out of the chat list.
   - **A temporary chat can't be snoozed:** it's in no list, and gone once you leave it. Snoozing a
-    done chat takes it out of Done; marking a snoozed chat done ends the snooze.
+    done chat takes it out of Done. Marking a snoozed chat done moves it to Done and keeps its time
+    hidden, so Undo (or Not done) snoozes it again, unless its time passed meanwhile.
   - **The notification** shows unless you're in pockagent (the window showing with the keyboard),
     since a reminder you don't see is no reminder; other notifications show only while hidden.
 - **Bookmarked chats** (27 Dec 2026, Liam's choices, all as recommended; until then pinned chats,

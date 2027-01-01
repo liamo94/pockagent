@@ -433,17 +433,28 @@ describe('SqliteChatStore', () => {
     expect(await order()).toEqual([a.id, b.id])
   })
 
-  it('takes a snoozed chat out of Done, and marking it done ends its snooze', async () => {
+  it('takes a snoozed chat out of Done, and marking it done hides its snooze till it’s not done', async () => {
     const chat = await store.createChat(model)
     await store.setArchived(chat.id, true)
     await store.setSnoozed([chat.id], 50_000)
     expect(await store.getChat(chat.id)).toMatchObject({ archivedAt: null, snoozedUntil: 50_000 })
     await store.setArchived(chat.id, true)
     expect((await store.getChat(chat.id))!.snoozedUntil).toBeNull()
-    // Bringing back a chat that isn't snoozed doesn't move it.
+    expect(await store.snoozedChats()).toEqual([])
+    // Done wins: bringing it back from a snooze does nothing, and doesn't move it.
     const before = (await store.getChat(chat.id))!.lastActiveAt
     await store.setSnoozed([chat.id], null)
     expect((await store.getChat(chat.id))!.lastActiveAt).toBe(before)
+    // Not done again (Undo): snoozed again till the same time.
+    await store.setArchived(chat.id, false)
+    expect(await store.getChat(chat.id)).toMatchObject({ archivedAt: null, snoozedUntil: 50_000 })
+    expect(await store.snoozedChats()).toEqual([{ id: chat.id, until: 50_000 }])
+    // Its time passed while it was done: it's just not done.
+    await store.setArchivedMany([chat.id], true)
+    clock = 60_000
+    await store.setArchivedMany([chat.id], false)
+    expect((await store.getChat(chat.id))!.snoozedUntil).toBeNull()
+    expect(await store.snoozedChats()).toEqual([])
   })
 
   it('doesn’t list a deleted chat among the snoozed', async () => {

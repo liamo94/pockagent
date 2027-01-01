@@ -94,8 +94,11 @@ function month(word: string): number | null {
 const own = <T>(table: Record<string, T>, word: string): T | undefined =>
   Object.hasOwn(table, word) ? table[word] : undefined
 
+/** A time of day. */
+type Clock = [hours: number, minutes: number]
+
 /** Words for a time of day: "morning" is 9:00. */
-const TIMES_OF_DAY: Record<string, [number, number]> = {
+const TIMES_OF_DAY: Record<string, Clock> = {
   morning: [MORNING, 0],
   noon: [12, 0],
   midday: [12, 0],
@@ -107,7 +110,7 @@ const TIMES_OF_DAY: Record<string, [number, number]> = {
 }
 
 /** "9", "9am", "9:30", "21.15", "9.30 pm", "noon" → [hours, minutes], or null. */
-function timeOfDay(text: string): [number, number] | null {
+function timeOfDay(text: string): Clock | null {
   const word = own(TIMES_OF_DAY, text)
   if (word) return word
   const m = /^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/.exec(text)
@@ -136,7 +139,7 @@ const addDays = (day: Date, days: number): Date => {
   return d
 }
 
-const at = (day: Date, [hours, minutes]: [number, number]): number => {
+const at = (day: Date, [hours, minutes]: Clock): number => {
   const d = new Date(day)
   d.setHours(hours, minutes, 0, 0)
   return d.getTime()
@@ -145,9 +148,9 @@ const at = (day: Date, [hours, minutes]: [number, number]): number => {
 /**
  * A day you name: "today", "tomorrow", "saturday" (the next one after today; "next saturday" too),
  * "2 jan", "jan 2", "2 january 2028", "2027-01-02" or "2/1" (day first). A date with no year
- * that's already gone this year is next year's. Null when it isn't one.
+ * that's gone this year, or is today but `time` on it has, is next year's. Null when it isn't one.
  */
-function namedDay(text: string, now: number): Date | null {
+function namedDay(text: string, now: number, time: Clock): Date | null {
   const today = startOfDay(now)
   if (text === 'today') return today
   if (text === 'tomorrow' || text === 'tmrw' || text === 'tmr') return addDays(today, 1)
@@ -156,16 +159,16 @@ function namedDay(text: string, now: number): Date | null {
   const iso = /^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(text)
   if (iso) return calendarDay(Number(iso[1]), Number(iso[2]) - 1, Number(iso[3]))
   const slash = /^(\d{1,2})\/(\d{1,2})(?:\/(\d{2,4}))?$/.exec(text)
-  if (slash) return dateIn(Number(slash[1]), Number(slash[2]) - 1, slash[3], today)
+  if (slash) return dateIn(Number(slash[1]), Number(slash[2]) - 1, slash[3], now, time)
   const words = /^(\d{1,2})(?:st|nd|rd|th)?\s+([a-z]+)(?:\s+(\d{4}))?$/.exec(text)
   if (words) {
     const m = month(words[2]!)
-    return m === null ? null : dateIn(Number(words[1]), m, words[3], today)
+    return m === null ? null : dateIn(Number(words[1]), m, words[3], now, time)
   }
   const monthFirst = /^([a-z]+)\s+(\d{1,2})(?:st|nd|rd|th)?(?:,?\s+(\d{4}))?$/.exec(text)
   if (monthFirst) {
     const m = month(monthFirst[1]!)
-    return m === null ? null : dateIn(Number(monthFirst[2]), m, monthFirst[3], today)
+    return m === null ? null : dateIn(Number(monthFirst[2]), m, monthFirst[3], now, time)
   }
   return null
 }
@@ -176,12 +179,13 @@ function calendarDay(year: number, monthIndex: number, day: number): Date | null
   return d.getFullYear() === year && d.getMonth() === monthIndex && d.getDate() === day ? d : null
 }
 
-/** That day and month in `year`, or without one this year, or next year once it's gone. */
-function dateIn(day: number, monthIndex: number, year: string | undefined, today: Date): Date | null {
+/** That day and month in `year`; without one, this year's, or next year's once `time` has gone. */
+function dateIn(day: number, monthIndex: number, year: string | undefined, now: number, time: Clock): Date | null {
   if (year) return calendarDay(year.length === 2 ? 2000 + Number(year) : Number(year), monthIndex, day)
-  const thisYear = calendarDay(today.getFullYear(), monthIndex, day)
-  if (thisYear && thisYear >= today) return thisYear
-  return calendarDay(today.getFullYear() + 1, monthIndex, day)
+  const thisYear = new Date(now).getFullYear()
+  const date = calendarDay(thisYear, monthIndex, day)
+  if (date && at(date, time) >= now + MINUTE) return date
+  return calendarDay(thisYear + 1, monthIndex, day)
 }
 
 /**
@@ -216,6 +220,9 @@ export function snoozeAt(words: string, now: number): number | null {
       return future(now + 3 * HOUR)
     case 'this evening':
       return future(at(today, TIMES_OF_DAY.evening!))
+    // Tonight is today's, never tomorrow night.
+    case 'tonight':
+      return future(at(today, TIMES_OF_DAY.tonight!))
     case 'this weekend':
     case 'weekend':
       return future(weekend(today, now))
@@ -235,15 +242,15 @@ export function snoozeAt(words: string, now: number): number | null {
   // A day, then maybe a time ("tomorrow 9am", "fri at 14:30", "2 jan 18:00", "tomorrow evening").
   const parts = text.split(' ')
   for (let split = parts.length; split >= 1; split--) {
-    const day = namedDay(parts.slice(0, split).join(' '), now)
-    if (!day) continue
     const rest = parts
       .slice(split)
       .join(' ')
       .replace(/^at\s+/, '')
-    const when = rest ? timeOfDay(rest) : [MORNING, 0]
+    const when: Clock | null = rest ? timeOfDay(rest) : [MORNING, 0]
+    const day = namedDay(parts.slice(0, split).join(' '), now, when ?? [MORNING, 0])
+    if (!day) continue
     if (!when) return null
-    return future(at(day, when as [number, number]))
+    return future(at(day, when))
   }
   return null
 }

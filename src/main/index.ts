@@ -781,7 +781,7 @@ async function start(): Promise<void> {
           search: (query) => store.search(query),
           setArchived: async (id, done) => {
             await store.setArchived(id, done)
-            if (!done) return
+            if (!done) return void snoozes?.check().catch(() => {})
             // As Mark done by hand: the chat's wait to carry on goes, its merges don't.
             carryOns?.cancel(id)
             tidy.soon()
@@ -1164,7 +1164,10 @@ async function start(): Promise<void> {
       for (const chatId of ids) {
         const unseen = chats.cameBack(chatId)
         if (!unseen || !settings.settings.notifications || chatWindow.isInUse()) continue
-        void store.getChat(chatId).then((chat) => chat && notifySnoozeOver(chat, () => openChat(chat.id)))
+        void store
+          .getChat(chatId)
+          .then((chat) => chat && notifySnoozeOver(chat, () => openChat(chat.id)))
+          .catch(() => {})
       }
     },
   })
