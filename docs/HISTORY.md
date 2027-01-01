@@ -2297,3 +2297,12 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
   and wider waits; workers as hidden chats; 4 at once in a reply, 2 of them harnesses, 20 in a
   reply, 8 across the app, one level deep. ROADMAP's "Agents that hand off work" has the plan, and
   the right panel's Running tab. #652
+
+## Wait for a chat it started (1 January 2027)
+
+- **Wait for a chat it started** (step 0 of ROADMAP's "Agents that hand off work", now gone from
+  it). `start_chat`'s `tellMeWhenDone`: the chat ends its reply, shows Waiting ("Waiting on
+  “Review #512” in Codex", amber "Needs you in …"), and pockagent wakes it with the started chats'
+  last messages once the last has ended. `find_chats` and `read_chat` say what each chat is doing
+  and which chats one started. A plan review found eight holes before it was built (DECISIONS.md
+  has them). #653
