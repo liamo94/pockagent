@@ -1076,11 +1076,49 @@ proposed order. A few pull requests each.
   base (`git diff base...HEAD`, "Diff against the base" under working in a folder) and changes no
   reply made, with the same line comments.
 - **Carry on when done, the rest** (the tool is built for a pull request's checks and a timer,
-  HISTORY.md). Waiting on a shell command (a deploy's health check) needs a design of its own:
-  pockagent would run it outside Claude Code's and Codex's own permission rules, again and again,
-  so it would have to ask as their shell tool does, and say what a command that changes things
-  does when run every minute. A "Carry on when done" button on a reply sitting in a long command
-  would hand that command's wait over. Codex chats get the tool once they get the chat tools.
+  HISTORY.md). Codex chats get the tool once they get the chat tools.
+  - **Waiting on a Claude Code background command** (checked 1 January 2027 with Agent SDK
+    0.3.354 and Claude Code 2.1.352, against the harness check's fake API). It does what waiting
+    on a shell command was for, without pockagent running anything: Claude Code runs the command
+    under its own permission rules and wakes the model itself. T3 Code's Waiting works this way.
+    - **What the SDK says.** `background_tasks_changed` lists every live task each time the set
+      changes (replace the set each time rather than pairing start and end; leave out `ambient`
+      ones). `task_started` ties a task to its Bash call (`tool_use_id`, `is_backgrounded`), and
+      `task_notification` says how it ended: completed, failed or stopped, a one-line summary and
+      its output file. The Stop hook's input lists `background_tasks` too. `Query.stopTask(id)`
+      stops one, and `Query.backgroundTasks(toolUseId)` moves a running command to the
+      background, as Ctrl+B does in its terminal.
+    - **What Claude Code does.** After a reply that left a command running, it doesn't exit, even
+      with its input closed. It waits, and when the command ends it starts a turn of its own with
+      the result, which ends in a second `result` message.
+    - **What pockagent does now.** It reads only up to the first `result`, then closes the session
+      (`toStreamParts` in `claude-code/model.ts`, `runClaude` in `cli.ts`), which kills the
+      command. In the check the reply ended "Started it.", the command never finished and no turn
+      followed. The model is told this will happen (`WORK_NOTE`), and Monitor, ScheduleWakeup and
+      the like aren't offered (`OUTLIVES_REPLY`).
+    - **What to build.** When a reply ends with live tasks, keep its session open, not replying.
+      The chat shows Waiting ("Waiting on “Run tests”", with the command on hover) through
+      `chatWait`, as a third source beside merges and Carry on waits. Stop waiting calls
+      `stopTask`. Claude Code's own next turn comes in as a new reply, marked as coming from the
+      command, as Carry on's `woke` message is. A message you send meanwhile goes into that session
+      (`streamInput`), not a second session resumed beside it. Mark done, Delete and Quit close
+      the session, which stops the command; a restart can't bring it back, so the chat says so.
+    - **Hard parts.** The model is a request-and-reply `LanguageModelV4`, so a turn nobody asked
+      for needs another way in, through the chat's runner rather than `streamText`. Each waiting
+      chat keeps a `claude` process: measure its memory first. A turn after the reply read outside
+      text would be one nobody watches, so stop the commands then, as today, or ask, as Carry on
+      does (`asksAfterOutside`). The secret rule stays: no command in the background beside a
+      secret. After that, `WORK_NOTE` changes, and Monitor and ScheduleWakeup could come off
+      `OUTLIVES_REPLY` for as long as the app runs.
+    - **Then the button.** "Carry on when done" on a reply sitting in a long command calls
+      `backgroundTasks(toolUseId)`: the command moves to the background, the reply ends and the
+      chat waits.
+  - **A shell command pockagent runs itself** (a deploy's health check, in a chat with no harness)
+    still needs a design of its own. It would run outside any harness's permission rules, again
+    and again, so it would have to ask as their shell tool does, and say what a command that
+    changes things does when run every minute.
+  - **Codex** keeps a long command running inside a turn (`write_stdin`). Whether its app-server
+    says when one outlives the turn hasn't been checked.
 
 **Liam's list, 29 December 2026.** Five ideas Liam gave as a line each; what's written here is
 our reading of them with his answers to four questions. Snoozing is one pull request; the others
