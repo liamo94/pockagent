@@ -2258,6 +2258,11 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   again on each run that carries it on. The undo note, which the record had repeated on every
   reply of a new session, now goes once, in the first message where a command doesn't need its
   start. #649
+- **Your terminal, and a tab rather than a window** (ROADMAP, Liam 29 December). Settings →
+  General → Terminal picks the terminal Continue on…'s claude and codex open in, listed first for
+  "open in terminal". A running Ghostty gets a new tab through its AppleScript (1.4) instead of a
+  second copy with its own Dock icon, and iTerm gets a tab; Terminal keeps a window. Warp can't
+  run a command, so it hands claude and codex to the next terminal you have. #651
 
 ## Snooze (1 January 2027)
 
