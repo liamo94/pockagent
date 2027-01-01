@@ -199,7 +199,15 @@ const terminalScript = async (terminal: TerminalId, script: string, ...args: str
     return (await run('osascript', ['-e', script, ...args], { timeout: 120_000 })).stdout.trim()
   } catch (error) {
     const said = (error as { stderr?: string }).stderr ?? ''
-    if (!/-1743|Not authori[sz]ed to send Apple events/i.test(said)) throw error
+    // Anything else says what went wrong in a sentence, not osascript's whole command line.
+    if (!/-1743|Not authori[sz]ed to send Apple events/i.test(said)) {
+      const why = said
+        .trim()
+        .split('\n')
+        .pop()
+        ?.replace(/^\d+:\d+: execution error: /, '')
+      throw new Error(`Couldn’t open ${TERMINAL_NAMES[terminal]}${why ? `: ${why}` : '.'}`, { cause: error })
+    }
     throw new NotAllowed(
       `macOS didn’t let pockagent open ${TERMINAL_NAMES[terminal]}. ` +
         'Allow it in System Settings → Privacy & Security → Automation.',
@@ -383,8 +391,8 @@ export const mac: Platform = {
         // A running Ghostty ignores arguments given to it, so it's asked for a tab. When it isn't
         // running, or won't say (you said no, or turned off its macos-applescript setting), a new
         // one (-n) takes the folder and command.
-        // Ghostty runs a command with a space in it through /bin/sh, so a path that needs quotes
-        // gets them. A plain one goes as it is: its `shell:` prefix doesn't work here (tried).
+        // Ghostty runs the command through a shell, so a path that needs quotes gets them. A plain
+        // one goes as it is: its `shell:` prefix doesn't work here (tried).
         const shellCommand = command ? [shellWord(command)] : []
         const tab = await terminalScript(terminal, GHOSTTY_TAB, folder, ...shellCommand).catch(() => null)
         if (tab === 'opened') return

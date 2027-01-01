@@ -2197,9 +2197,9 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     again after a minute. Each shows its own icon, QuickLook's thumbnail of it (`app.getFileIcon` gives every app
     the same generic one).
   - **How each opens it:** `open -b` for most; Finder through `shell.openPath`; a terminal as
-    Your terminal (below) says, in a tab where it can. Main checks it's a full
-    path to a folder that isn't a package first: a terminal given a script runs it, and Finder
-    given `Tool.app`, a folder to `stat`, launches it.
+    Your terminal (below) says, in a tab where it can. Main checks it's a full path to a folder
+    that isn't a package first: a terminal given a script runs it, and Finder given `Tool.app`, a
+    folder to `stat`, launches it.
   - **In ⌘K two ways:** "Open folder in…" (shown as "Open mangle in…") lists them, the ones you've
     picked lately first. At the top level, a search that names one ("open in vs", "zed",
     "terminal") lists up to three "Open in …" rows. "open" alone names none, so it doesn't list
@@ -2216,11 +2216,12 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
     directory` and `command`; iTerm's `create tab with default profile`, then `write text` with
     `cd '<folder>' && '<cli>'`; Warp's `warp://action/new_tab` link. Terminal has no tab command,
     so `do script` opens a window (into the one it opens as it starts, when it wasn't running, so
-    there aren't two). A closed Ghostty still opens as a new copy with `--working-directory`, and
-    a closed iTerm or Terminal given only a folder opens with `open -b`, neither needing a script.
+    there aren't two). A closed Ghostty still opens as a new copy with `--working-directory`.
+    Given only a folder, Terminal and a closed iTerm open with `open -b`, needing no script.
   - **macOS asks first** ("pockagent wants to control Ghostty", Automation), once per terminal.
-    Told no, or with Ghostty's `macos-applescript` off, Ghostty opens a new copy as before; iTerm
-    and Terminal say where to allow it, since there's no other way to run a command in them.
+    Told no, or with Ghostty's `macos-applescript` off, Ghostty opens a new copy as before, and an
+    open iTerm given only a folder opens a window with `open -b`. Running claude or codex in iTerm
+    or Terminal says where to allow it, since there's no other way to run a command in them.
   - **Warp runs nothing:** its link can't take a command, so with Warp picked, claude and codex
     open in the next terminal you have, named as such in Continue on… ("claude in Ghostty").
 - **More for a linked folder in ⌘K** (Liam picked all four of the ideas offered):

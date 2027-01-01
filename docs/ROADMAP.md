@@ -175,6 +175,10 @@ or alongside a phase that changes the same screen.
     prompt deep link, `cursor://anysphere.cursor-deeplink/prompt?text=`, against the app), and
     T3 Code's own prompt link if it gets one. Each is an entry in `HANDOFF_APPS` and a case in
     `handoffUrl` (`shared/handoff.ts`). The terminals are done: claude and codex open in yours.
+  - **An npm-installed codex in Ghostty** (from #651's review, not tried). Ghostty runs the CLI
+    with its own environment, not your login shell's, so a `codex` whose first line is
+    `#!/usr/bin/env node` may not find `node` (it was the same before #651). Try it with nvm's
+    node; if it fails, run the command through your login shell (`$SHELL -lc`).
   - **claude or codex in Warp.** Warp's links open a tab in a folder but can't run anything, so
     with Warp as your terminal, Continue on… uses the next one you have. Warp's launch
     configurations (a YAML file, `warp://launch/…`) can run a command, in a new window; try them
@@ -698,6 +702,10 @@ Left from the architecture review of 4 December 2026 (HISTORY.md, The architectu
 - **Tests for the UI's store:** `handleEvent`, `send` for a new chat, `canCompact`. Needs the `@/`
   alias in `vitest.config.ts`.
 - **Split `store.ts`** (the mirror of main's data, UI state, drafts) if it keeps growing.
+- **A flaky conflict fixer test** (found on #651). In a full `pnpm test`, "Abort stops the agent's
+  round and puts the branch back" (`core/folders/conflict-fixer.test.ts`) failed twice in four
+  runs, under load from other threads' builds, and passes alone every time. Look for a wait on
+  timing.
 - **hdiutil to `diskutil image`** (found fixing the flaky dmg test, #405). On macOS 27, `hdiutil
   convert` and `attach -mountpoint` warn they're deprecated and point to `diskutil image`.
   compress-dmg.mjs, its test and release.mjs use hdiutil, and electron-builder makes the dmg with
