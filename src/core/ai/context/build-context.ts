@@ -8,7 +8,17 @@ import { sameModel } from '@shared/model-ref'
 import { pdfsAsFiles, sentPdfs } from '@shared/pdf'
 import { isSearched } from '@shared/retrieval'
 import { appText } from '@shared/came-from'
-import type { AttachmentMeta, ChatLink, Memory, Message, ModelRef, PageInfo, Pin, ToolPart } from '@shared/types'
+import {
+  CHAT_FORM_WORDS,
+  type AttachmentMeta,
+  type ChatLink,
+  type Memory,
+  type Message,
+  type ModelRef,
+  type PageInfo,
+  type Pin,
+  type ToolPart,
+} from '@shared/types'
 import { CHAT_TOOLS } from '@shared/chat-tools'
 import type { SkillLink } from '@shared/skills'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
@@ -364,7 +374,7 @@ const inlinePage = (page: PageInfo, text: string): string =>
  * title, so the model can tell it apart from what's said here.
  */
 const inlineChat = (chat: ChatLink, text: string): string =>
-  `<chat title="${attribute(chat.title)}" form="${chat.form === 'full' ? 'full text' : 'summary'}">\n${fenced(text)}\n</chat>`
+  `<chat title="${attribute(chat.title)}" form="${CHAT_FORM_WORDS[chat.form] ?? 'summary'}">\n${fenced(text)}\n</chat>`
 
 /**
  * A skill you picked for the message (9.8): its instructions, which the model follows (the skills

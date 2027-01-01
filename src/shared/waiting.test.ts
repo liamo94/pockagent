@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { MergeRequest } from './merges'
-import { chatWait, chatWaits, type CarryOn } from './waiting'
+import { chatsSaid, chatWait, chatWaits, type CarryOn, type WaitedChat } from './waiting'
 
 const merge = (change: Partial<MergeRequest> = {}): MergeRequest => ({
   id: 'm1',
@@ -139,5 +139,28 @@ describe('chatWait with Carry on when done', () => {
 
   it('counts a chat that only has a carry-on in the menu bar', () => {
     expect(Object.keys(chatWaits([], [carryOn({ chatId: 'c9' })]))).toEqual(['c9'])
+  })
+
+  it('names the chats it started that it waits on, in amber when one needs you', () => {
+    const on = (...chats: WaitedChat[]): Partial<CarryOn> => ({ on: { kind: 'chats', chats } })
+    const review: WaitedChat = { id: 'k1', title: 'Review #512', model: 'Codex', state: 'running' }
+    const docs: WaitedChat = { id: 'k2', title: 'Docs', state: 'running' }
+    const tests: WaitedChat = { id: 'k3', title: 'A very long title for a chat that goes on and on', state: 'running' }
+    expect(chatWait('c1', [], [carryOn(on(review))])).toMatchObject({
+      label: 'Waiting on “Review #512” in Codex',
+      needsYou: false,
+    })
+    expect(chatWait('c1', [], [carryOn(on(review, docs))])?.label).toBe('Waiting on “Review #512” and “Docs”')
+    expect(chatWait('c1', [], [carryOn(on({ ...review, state: 'ended' }, docs))])?.label).toBe('Waiting on “Docs”')
+    expect(chatWait('c1', [], [carryOn(on(review, docs, tests))])?.label).toBe('Waiting on 3 chats')
+    expect(chatWait('c1', [], [carryOn(on(tests))])?.label).toBe('Waiting on “A very long title for a chat that goes…”')
+    expect(chatWait('c1', [], [carryOn(on(review, { ...docs, state: 'needs-you' }))])).toMatchObject({
+      label: 'Needs you in “Docs”',
+      needsYou: true,
+      carryOn: 'w1',
+    })
+    expect(chatsSaid([{ ...review, state: 'ended' }, { ...docs, how: 'deleted', state: 'ended' }, tests])).toBe(
+      '“Review #512” has finished. “Docs” was deleted. “A very long title for a chat that goes…” is replying.',
+    )
   })
 })

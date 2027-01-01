@@ -1,14 +1,24 @@
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { MAX_READ } from '@shared/chat-tools'
 import type { PullRequestCheck } from '@shared/github'
+import { messageText } from '@shared/message-parts'
+import type { AttachmentInput, Message } from '@shared/types'
 import type { CarryOn } from '@shared/waiting'
 import {
   CarryOnWatch,
   CANT_ASK_GIVE_UP_MS,
+  CARRY_ON_FREE_MS,
+  CHATS_GIVE_UP_MS,
   CHECKS_GIVE_UP_MS,
   HEAD_WAIT_MS,
+  STOPPED_GRACE_MS,
+  carryOnWords,
+  chatsMessage,
   judgeChecks,
   NO_CHECKS_WAIT_MS,
   type CarryOnGitHub,
+  type ChatLook,
+  type LastReply,
 } from './carry-on'
 
 const check = (name: string, bucket: PullRequestCheck['bucket']): PullRequestCheck => ({
@@ -342,5 +352,299 @@ describe('CarryOnWatch', () => {
     const wait = watch.ask('c1', { kind: 'time', minutes: 1 }, 'x')
     expect(watch.cancel('c1')?.id).toBe(wait.id)
     expect(watch.cancel(wait.id)).toBeNull()
+  })
+})
+
+describe('waiting on chats it started', () => {
+  type Child = { state: ChatLook['state']; title: string; done?: boolean; replies: Message[] }
+  const reply = (id: string, text: string, status: LastReply['status'] = 'complete'): Message =>
+    ({
+      id,
+      role: 'assistant',
+      parts: [{ type: 'text', text }],
+      status,
+      error: status === 'error' ? 'Rate limited' : null,
+    }) as Message
+
+  function chatsWatch({ busy = () => false }: { busy?: (id: string) => boolean } = {}) {
+    let saved: CarryOn[] = []
+    let now = 1000
+    const children = new Map<string, Child>()
+    const send = vi.fn<(chatId: string, text: string, files?: AttachmentInput[]) => Promise<void>>(async () => {})
+    const watch = new CarryOnWatch({
+      gh: { view: async () => ({ ok: true, value: open() }), checks: async () => ({ ok: true, value: [] }) },
+      load: () => saved,
+      save: (list) => (saved = list),
+      changed: () => {},
+      busy,
+      exists: async (id) => id !== 'gone',
+      send,
+      failed: vi.fn(),
+      look: async (id) => {
+        const child = children.get(id)!
+        if (child.state === 'deleted') return { state: 'deleted' }
+        const last = child.replies.at(-1)
+        if (child.state === 'idle')
+          return {
+            state: 'idle',
+            title: child.title,
+            done: !!child.done,
+            reply: last ? { id: last.id, status: last.status } : null,
+          }
+        return { state: child.state, title: child.title, done: !!child.done }
+      },
+      lastReply: async (id, messageId) => {
+        const replies = children.get(id)!.replies
+        const found = replies.find((m) => m.id === messageId) ?? replies.at(-1)
+        return found
+          ? { text: messageText(found), status: found.status, error: found.error, outside: found.id.startsWith('web') }
+          : null
+      },
+      now: () => now,
+    })
+    const child = (id: string, title: string, state: ChatLook['state'] = 'busy'): Child => {
+      const made: Child = { state, title, replies: [] }
+      children.set(id, made)
+      return made
+    }
+    // Time goes by, on both clocks: the watch's, and the timers' that look again after a moment idle.
+    const later = async (ms: number): Promise<void> => {
+      now += ms
+      await vi.advanceTimersByTimeAsync(ms)
+    }
+    return { watch, send, child, later, list: () => saved }
+  }
+
+  // A moment idle, and the look the watch has due then: it looks a little after.
+  const MOMENT = CARRY_ON_FREE_MS + 100
+
+  beforeEach(() => void vi.useFakeTimers())
+  afterEach(() => void vi.useRealTimers())
+
+  it('wakes the chat once, when the last one it started ends, with their last messages', async () => {
+    const { watch, send, child, later, list } = chatsWatch()
+    const review = child('k1', 'Review #512')
+    const docs = child('k2', 'Docs')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review #512', model: 'Codex' }, 'fix what it finds.')
+    watch.ask('p1', { kind: 'chat', chatId: 'k2', title: 'Docs' }, '')
+    expect(list()).toHaveLength(1)
+    expect(list()[0]!.then).toBe('fix what it finds.')
+    review.state = 'idle'
+    review.replies.push(reply('r1', 'Two bugs: …'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(send).not.toHaveBeenCalled()
+    expect(list()[0]!.on).toMatchObject({ chats: [{ id: 'k1', state: 'ended', reply: 'r1' }, { state: 'running' }] })
+    docs.state = 'idle'
+    docs.replies.push(reply('r2', 'Updated the README.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(send).toHaveBeenCalledOnce()
+    const [chatId, text, files] = send.mock.calls[0]!
+    expect(chatId).toBe('p1')
+    expect(text).toContain('The chats you started:')
+    expect(text).toContain('[“Review #512”](pockagent://chat/k1) has finished.')
+    expect(text).toContain('Their last messages are attached.')
+    expect(text).toMatch(/You asked to carry on when this was done: fix what it finds\.$/)
+    expect(files!.map((f) => [f.name, f.chat, new TextDecoder().decode(f.data)])).toEqual([
+      ['Review #512', { chatId: 'k1', title: 'Review #512', form: 'reply' }, 'Two bugs: …'],
+      ['Docs', { chatId: 'k2', title: 'Docs', form: 'reply' }, 'Updated the README.'],
+    ])
+    expect(list()).toEqual([])
+  })
+
+  it('counts a chat as ended only after a moment idle, and a minute after a reply you stopped', async () => {
+    const { watch, send, child, later } = chatsWatch()
+    const review = child('k1', 'Review')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    // Idle for an instant between its reply and its next (its own carry-on going): not ended.
+    review.state = 'idle'
+    review.replies.push(reply('r1', 'Halfway.'))
+    await watch.lookAtChats()
+    review.state = 'busy'
+    await later(MOMENT)
+    expect(send).not.toHaveBeenCalled()
+    // Stopped by you: a minute to type a correction before it counts.
+    review.state = 'idle'
+    review.replies.push(reply('r2', 'Half a', 'stopped'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(send).not.toHaveBeenCalled()
+    await later(STOPPED_GRACE_MS)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]![1]).toMatch(
+      /^\[“Review”\]\(pockagent:\/\/chat\/k1\) was stopped before it finished\. Its last message is attached\./,
+    )
+  })
+
+  it('passes on the reply a chat ended with, not what was said there since', async () => {
+    const { watch, send, child, later } = chatsWatch({ busy: (id) => id === 'p1' && parentBusy })
+    let parentBusy = true
+    const review = child('k1', 'Review')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    review.state = 'idle'
+    review.replies.push(reply('r1', 'The answer.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    // This chat's reply still runs: kept for when it's free, as any carry-on.
+    expect(send).not.toHaveBeenCalled()
+    review.replies.push(reply('r2', 'Something you asked it afterwards.'))
+    parentBusy = false
+    await watch.free('p1')
+    expect(new TextDecoder().decode(send.mock.calls[0]![2]![0]!.data)).toBe('The answer.')
+  })
+
+  it('waits for one started later in the same reply, after the first ended', async () => {
+    let parentBusy = true
+    const { watch, send, child, later, list } = chatsWatch({ busy: (id) => id === 'p1' && parentBusy })
+    const first = child('k1', 'First')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'First' }, '')
+    first.state = 'idle'
+    first.replies.push(reply('r1', 'Done fast.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(list()[0]!.ready).toBeTruthy()
+    const second = child('k2', 'Second')
+    watch.ask('p1', { kind: 'chat', chatId: 'k2', title: 'Second' }, '')
+    expect(list()[0]!.ready).toBeUndefined()
+    parentBusy = false
+    await watch.free('p1')
+    await watch.lookAtChats()
+    expect(send).not.toHaveBeenCalled()
+    second.state = 'idle'
+    second.replies.push(reply('r2', 'Done slow.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]![2]).toHaveLength(2)
+  })
+
+  it('wakes the chat when one it started is deleted or marked done, saying so', async () => {
+    const { watch, send, child, later } = chatsWatch()
+    child('k1', 'Review', 'deleted')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    await watch.lookAtChats()
+    expect(send.mock.calls[0]![1]).toMatch(/^\[“Review”\]\(pockagent:\/\/chat\/k1\) was deleted before it finished/)
+    expect(send.mock.calls[0]![2]).toEqual([])
+    const docs = child('k2', 'Docs', 'busy')
+    watch.ask('p2', { kind: 'chat', chatId: 'k2', title: 'Docs' }, '')
+    // Marked done mid-reply: busy wins, so it ends when that reply does.
+    docs.done = true
+    await watch.lookAtChats()
+    expect(send).toHaveBeenCalledOnce()
+    docs.state = 'idle'
+    docs.replies.push(reply('r1', 'All done.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    expect(send.mock.calls[1]![1]).toMatch(/has finished\. It was marked done\. Its last message is attached\./)
+  })
+
+  it('says a started chat needs you, and never gives up while one replies or needs you', async () => {
+    const { watch, send, child, later, list } = chatsWatch()
+    const review = child('k1', 'Review', 'needs-you')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    await watch.lookAtChats()
+    expect(list()[0]!.on).toMatchObject({ chats: [{ state: 'needs-you' }] })
+    expect(list()[0]!.said).toBe('“Review” needs you.')
+    await later(CHATS_GIVE_UP_MS)
+    await watch.tick()
+    review.state = 'busy'
+    await watch.tick()
+    expect(send).not.toHaveBeenCalled()
+    // Waiting to carry on by itself (its own carry-on, which may be stuck): past six hours it goes.
+    review.state = 'waits'
+    await watch.tick()
+    expect(send.mock.calls[0]![1]).toMatch(
+      /is waiting to carry on by itself, and pockagent stopped waiting for it after six hours/,
+    )
+  })
+
+  it('forgets a started chat you undid, and doesn’t wake the chat for it', async () => {
+    const { watch, send, child, later, list } = chatsWatch()
+    const first = child('k1', 'First')
+    child('k2', 'Undone')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'First' }, '')
+    watch.ask('p1', { kind: 'chat', chatId: 'k2', title: 'Undone' }, '')
+    first.state = 'idle'
+    first.replies.push(reply('r1', 'Answer.'))
+    await watch.lookAtChats()
+    await later(MOMENT)
+    watch.forget('k2')
+    await later(0)
+    expect(send).toHaveBeenCalledOnce()
+    expect(send.mock.calls[0]![2]).toHaveLength(1)
+    child('k3', 'Alone')
+    watch.ask('p2', { kind: 'chat', chatId: 'k3', title: 'Alone' }, '')
+    watch.forget('k3')
+    expect(list()).toEqual([])
+  })
+
+  it('replaces a timer or checks with a wait on chats, and the other way round', () => {
+    const { watch, child, list } = chatsWatch()
+    child('k1', 'Review')
+    watch.ask('p1', { kind: 'time', minutes: 5 }, 'a')
+    watch.ask('p1', { kind: 'chat', chatId: 'k1', title: 'Review' }, 'b')
+    expect(list()).toMatchObject([{ then: 'b', on: { kind: 'chats' } }])
+    expect(carryOnWords(list()[0]!)).toBe('“Review”')
+    watch.ask('p1', { kind: 'time', minutes: 5 }, 'c')
+    expect(list()).toMatchObject([{ then: 'c', on: { kind: 'time' } }])
+  })
+
+  it('drops the wait of a chat deleted while it waits', async () => {
+    const { watch, send, child, list } = chatsWatch()
+    child('k1', 'Review', 'idle')
+    watch.ask('gone', { kind: 'chat', chatId: 'k1', title: 'Review' }, '')
+    await watch.lookAtChats()
+    expect(list()).toEqual([])
+    expect(send).not.toHaveBeenCalled()
+  })
+})
+
+describe('chatsMessage', () => {
+  const wait = (chats: CarryOn['on'] & { kind: 'chats' }): CarryOn & { on: { kind: 'chats' } } => ({
+    id: 'w',
+    chatId: 'p1',
+    askedAt: 0,
+    then: 'carry on.',
+    on: chats,
+    said: '',
+  })
+
+  it('shares read_chat’s cut between several, and marks one that read outside text', () => {
+    const long = 'x'.repeat(MAX_READ)
+    const { files } = chatsMessage(
+      wait({
+        kind: 'chats',
+        chats: [
+          { id: 'a', title: 'A', state: 'ended' },
+          { id: 'b', title: 'B', state: 'ended' },
+        ],
+      }),
+      [
+        { text: long, status: 'complete', error: null, outside: true },
+        { text: 'short', status: 'complete', error: null, outside: false },
+      ],
+    )
+    const first = new TextDecoder().decode(files[0]!.data)
+    expect(first.startsWith('x'.repeat(MAX_READ / 2))).toBe(true)
+    expect(first).toMatch(/\[The message goes on; this is its first 30,000 characters\.\]$/)
+    expect(files[0]!.chat).toEqual({ chatId: 'a', title: 'A', form: 'reply', outside: true })
+    expect(files[1]!.chat).toEqual({ chatId: 'b', title: 'B', form: 'reply' })
+  })
+
+  it('says a failure, and a chat that ended without a reply', () => {
+    const { text, files } = chatsMessage(
+      wait({
+        kind: 'chats',
+        chats: [
+          { id: 'a', title: 'A', state: 'ended' },
+          { id: 'b', title: 'B', state: 'ended' },
+        ],
+      }),
+      [{ text: '', status: 'error', error: 'Rate limited', outside: false }, null],
+    )
+    expect(files).toEqual([])
+    expect(text).toContain('- [“A”](pockagent://chat/a) failed: Rate limited.')
+    expect(text).toContain('- [“B”](pockagent://chat/b) ended without a reply.')
   })
 })

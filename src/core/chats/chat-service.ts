@@ -1165,6 +1165,11 @@ export class ChatService {
     return this.replyingOrStarting(chatId) || isBusy(this.statuses.get(chatId)) || this.slept.includes(chatId)
   }
 
+  /** What the chat is doing now (shared/chat-status.ts), or null. */
+  status(chatId: string): ChatStatus | null {
+    return this.statuses.get(chatId)
+  }
+
   /** The chat on screen and those with a reply running, which Keep chats (7.3) mustn't erase. */
   inUse(): string[] {
     return [...new Set([...(this.viewing ? [this.viewing] : []), ...this.runner.running()])]

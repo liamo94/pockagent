@@ -7,4 +7,7 @@ export const carryOnsApi = ({ carryOns }: AppContext): ApiGroups['carryOns'] => 
   cancel: async (id) => {
     if (typeof id === 'string') carryOns.cancel(id)
   },
+  forget: async (chatId) => {
+    if (typeof chatId === 'string') carryOns.forget(chatId)
+  },
 })

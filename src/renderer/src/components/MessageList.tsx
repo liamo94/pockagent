@@ -76,14 +76,15 @@ import { thinkingNote } from '@shared/reasoning'
 import { replyEnding, whyNotRun } from '@shared/tool-endings'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
-import type {
-  AttachmentMeta,
-  ErrorAction,
-  FinishReason,
-  Message,
-  ModelRef,
-  ProviderLogo as ProviderLogoData,
-  RetryNote,
+import {
+  CHAT_FORM_WORDS,
+  type AttachmentMeta,
+  type ErrorAction,
+  type FinishReason,
+  type Message,
+  type ModelRef,
+  type ProviderLogo as ProviderLogoData,
+  type RetryNote,
 } from '@shared/types'
 import { describeUsage, usageLabel } from '@shared/usage-display'
 import { Button } from '@/components/ui/button'
@@ -354,7 +355,7 @@ function describeSent(
   if (a.kind === 'app') return { icon: AppWindowIcon, detail: 'App', title: `Told the model you were in ${a.name}` }
   // Another chat linked in (8.4).
   if (a.kind === 'chat')
-    return { icon: MessagesSquareIcon, detail: a.chat?.form === 'full' ? 'Chat · full text' : 'Chat · summary' }
+    return { icon: MessagesSquareIcon, detail: `Chat · ${CHAT_FORM_WORDS[a.chat?.form ?? 'summary'] ?? 'summary'}` }
   // What a `!` command printed (8.5).
   if (commandOf(a.name) !== null) return { icon: TerminalIcon, detail: 'Command output' }
   // Lines of a file (Link code, 8.3) say which, rather than how big they are.

@@ -328,6 +328,8 @@ export const chatsApi = ({
   },
   delete: async (chatId) => {
     await chats.deleteChat(chatId)
+    // A chat waiting on this one, which it started, hears it was deleted.
+    void carryOns.lookAtChats().catch(() => {})
     // The chat's text shouldn't outlive it. Undo doesn't need the copy: opening it again writes a new one.
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
@@ -340,6 +342,8 @@ export const chatsApi = ({
   archive: async (chatId) => {
     await store.setArchived(chatId, true)
     carryOns.cancel(chatId)
+    // A chat waiting on this one, which it started, hears it was marked done.
+    void carryOns.lookAtChats().catch(() => {})
     tidy.soon()
   },
   // Not done again: a snooze it had is back, so the timer may need to come sooner.
@@ -351,6 +355,7 @@ export const chatsApi = ({
     await store.setArchivedMany(chatIds, archived, at)
     if (!archived) return void snoozes.check().catch(() => {})
     for (const chatId of chatIds) carryOns.cancel(chatId)
+    void carryOns.lookAtChats().catch(() => {})
     tidy.soon()
   },
   snooze: async (chatIds, until, top = true) => {

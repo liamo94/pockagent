@@ -974,11 +974,18 @@ export class ChatRunner {
       p.type === 'tool' &&
       p.state === 'done' &&
       (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName, p.input) : readsOutside(p.toolName, p.input)))
-    const readOutside = !!resuming?.parts.some(broughtOutside)
+    // A chat this one started and waited on, whose last message pockagent passes on (carry-on.ts),
+    // brought outside text in if its reply did: the reply it wakes has read it, as after read_chat.
+    const passedOn = (m: Message): boolean => !!m.attachments?.some((a) => a.chat?.outside)
+    const asked = branch.findLast((m) => m.role === 'user')
+    const passedOut = !!asked && passedOn(asked)
+    const readOutside = !!resuming?.parts.some(broughtOutside) || passedOut
     // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
     // remember tool asks after either, since memory goes into every chat (Review 4).
     const outsideEarlier = branch.some(
-      (m) => m.id !== resuming?.id && (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page')),
+      (m) =>
+        m.id !== resuming?.id &&
+        (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page') || passedOn(m)),
     )
     // What a harness's own call that never asks (ours, 'no-ask') still asks after.
     const earlierOutside = readOutside || outsideEarlier
@@ -1026,6 +1033,7 @@ export class ChatRunner {
           earlierOutside,
           !!run.asksFirst,
           run.editsOnly,
+          passedOut,
         )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
@@ -1056,7 +1064,7 @@ export class ChatRunner {
             now: async () =>
               this.plainFull({ ...((await this.deps.store.getChat(chat.id)) ?? chat), model: chat.model }),
             ...(chatTools.length > 0 && { tools: chatTools, reply }),
-            approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside),
+            approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside, passedOut),
           }
         : null
     // Tools' results can fill the model's room partway through the reply: before each later step
@@ -1458,6 +1466,7 @@ export class ChatRunner {
     earlier: boolean,
     asksFirst = false,
     editsOnly?: Run['editsOnly'],
+    outsideAtStart = false,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // Linked from a note after outside text was read (Run.asksFirst): this reply asks before each
     // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.
@@ -1538,7 +1547,7 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       // A fork's code (15.11) is someone else's words: every reply there has read outside text.
-      approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign),
+      approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign || outsideAtStart),
       // Its turn ended with commands still running in the background: the reply stays open for
       // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
       onWaiting: (commands) =>
@@ -1619,7 +1628,8 @@ export class ChatRunner {
    * in the chat's earlier replies, or before a Retry, which one that never asks ('no-ask': ours,
    * like start_chat) asks after too, as the agent loop has it for any model. `foreign`: working in a
    * fork's code (15.11), whose files are someone else's words, so the whole reply counts as having
-   * read outside text, from its first call (end-of-phase review of Phase 15).
+   * read outside text, from its first call (end-of-phase review of Phase 15); and a reply woken with
+   * a started chat's last message that brought outside text in (carry-on.ts), likewise.
    */
   private harnessApprover(
     chat: Chat,

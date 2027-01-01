@@ -19,7 +19,14 @@ import { commandOf } from '@shared/shell-commands'
 import { pageSummary } from '@shared/pages'
 import type { PdfWhy } from '@shared/pdf'
 import { DOCUMENT_FORMATS, documentLine, documentType } from '@shared/documents'
-import type { AudioInfo, ChatLink, DocumentInfo, PageInfo, PdfInfo } from '@shared/types'
+import {
+  CHAT_FORM_WORDS,
+  type AudioInfo,
+  type ChatLink,
+  type DocumentInfo,
+  type PageInfo,
+  type PdfInfo,
+} from '@shared/types'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Spinner } from '@/components/ui/spinner'
@@ -207,9 +214,7 @@ export function AttachmentChip({
             <div className={cn('truncate', command !== null && 'font-mono')}>{lines?.file ?? command ?? name}</div>
             {command !== null && !waiting && <div className="truncate text-muted-foreground">Command output</div>}
             {chat && !waiting && (
-              <div className="truncate text-muted-foreground">
-                Chat · {chat.form === 'full' ? 'full text' : 'summary'}
-              </div>
+              <div className="truncate text-muted-foreground">Chat · {CHAT_FORM_WORDS[chat.form] ?? 'summary'}</div>
             )}
             {skill && !waiting && <div className="truncate text-muted-foreground">Skill</div>}
             {app && <div className="truncate text-muted-foreground">The app you’re in</div>}

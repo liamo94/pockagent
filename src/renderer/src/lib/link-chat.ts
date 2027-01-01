@@ -14,7 +14,7 @@ import { useStore, type DraftAttachment } from './store'
  */
 
 /** The linked chat's text in `form`, as an attachment. Full text has to fit in half the model's room. */
-async function linkFor(chatId: string, form: ChatLink['form']): Promise<AttachmentInput> {
+async function linkFor(chatId: string, form: LinkForm): Promise<AttachmentInput> {
   const { title, text } = await api.chats.linkText(chatId, form)
   const limit = folderTokenLimit(currentModelInfo(useStore.getState()) ?? undefined)
   const tokens = Math.ceil(text.length / CHARS_PER_TOKEN)
@@ -26,7 +26,10 @@ async function linkFor(chatId: string, form: ChatLink['form']): Promise<Attachme
   return { kind: 'chat', name: title, mediaType: 'text/markdown', data: new TextEncoder().encode(text), chat }
 }
 
-const WAITING: Record<ChatLink['form'], string> = { summary: 'Summarising…', full: 'Copying…' }
+/** The forms you link a chat in: its last message is only ever passed on by pockagent. */
+export type LinkForm = Exclude<ChatLink['form'], 'reply'>
+
+const WAITING: Record<LinkForm, string> = { summary: 'Summarising…', full: 'Copying…' }
 
 /**
  * Links `chatId` into a chat's draft (`to`, null for the new chat), as its summary unless `form`
@@ -36,7 +39,7 @@ const WAITING: Record<ChatLink['form'], string> = { summary: 'Summarising…', f
 export function linkChat(
   chatId: string,
   to: string | null,
-  { form = 'summary', mentioned }: { form?: ChatLink['form']; mentioned?: string } = {},
+  { form = 'summary', mentioned }: { form?: LinkForm; mentioned?: string } = {},
 ): void {
   const title = useStore.getState().chats.find((c) => c.id === chatId)?.title ?? 'Chat'
   const placeholder: AttachmentInput = {
@@ -53,7 +56,7 @@ export function linkChat(
  * Sends a linked chat's chip in the draft as the other form, or (the same form) writes its summary
  * again, in place. On a failure the chip stays as it was.
  */
-export async function relinkChat(to: string | null, key: number, form: ChatLink['form']): Promise<void> {
+export async function relinkChat(to: string | null, key: number, form: LinkForm): Promise<void> {
   const { updateDraft } = useStore.getState()
   const change = (patch: Partial<DraftAttachment>): void =>
     updateDraft(to, (draft) => ({

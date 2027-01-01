@@ -1,7 +1,10 @@
+import { MAX_READ, cutText } from '@shared/chat-tools'
+import { chatLink } from '@shared/deep-link'
 import type { PullRequestCheck } from '@shared/github'
 import { namesList } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
-import type { CarryOn } from '@shared/waiting'
+import type { AttachmentInput, MessageStatus } from '@shared/types'
+import { chatsSaid, quotedTitle, type CarryOn, type WaitedChat } from '@shared/waiting'
 
 /**
  * Carry on when done (shared/waiting.ts `CarryOn`). An agent that has pushed and wants CI's answer
@@ -9,6 +12,10 @@ import type { CarryOn } from '@shared/waiting'
  * carry_on_when_done and ends its reply; the chat shows Waiting, costs nothing, and when the checks
  * finish (or the minutes are up) pockagent sends a message in the chat, so a new turn starts with
  * the result. The agent loop goes on across turns, with pockagent as the one who wakes it.
+ *
+ * A chat can also wait on chats it started (start_chat's `tellMeWhenDone`): once every one has
+ * ended, pockagent sends their last messages, so it can hand work off and hear back without holding
+ * its reply open.
  */
 
 /** How often it looks: the merge watcher's minute. */
@@ -31,6 +38,43 @@ export const CHECKS_GIVE_UP_MS = 6 * 60 * 60_000
 export const CARRY_ON_FREE_MS = 1500
 /** The longest timer the model can ask for, in minutes. */
 export const MAX_MINUTES = 240
+/**
+ * The longest it waits on chats it started that are themselves waiting to carry on by themselves
+ * (a Carry on when done of their own, which may be stuck): past this it carries on, saying so. Not
+ * while one is replying or needs you: a reply ends, and the chat says when you're what holds it up.
+ */
+export const CHATS_GIVE_UP_MS = 6 * 60 * 60_000
+/**
+ * How long a started chat whose reply you stopped stays idle before it counts as ended: time to
+ * type a correction, which then runs as its reply. Any other reply, `CARRY_ON_FREE_MS`.
+ */
+export const STOPPED_GRACE_MS = 60_000
+/** The least of its share of MAX_READ each started chat's last message gets when several end together. */
+export const MIN_SHARE = 8000
+
+/**
+ * What pockagent sees of a chat a wait is on: deleted, or where its reply is, and whether it was
+ * marked done. `busy` is a reply running (or starting, summarising, retrying, or waiting on its own
+ * background commands, or stopped by the Mac's sleep and carrying on when it wakes); `needs-you`,
+ * busy with a card waiting for your answer; `waits`, not busy but with a Carry on when done of its
+ * own, so it will reply again by itself; `idle`, none of those, with the last reply it has (by ID,
+ * and how it ended). Busy wins over done: a chat marked done mid-reply ends when the reply does.
+ */
+export type ChatLook =
+  | { state: 'deleted' }
+  | { state: 'busy' | 'needs-you' | 'waits'; title: string; done: boolean }
+  | { state: 'idle'; title: string; done: boolean; reply: { id: string; status: MessageStatus } | null }
+
+/**
+ * A chat's reply, for the wake-up: its text, how it ended, and whether it brought outside text in
+ * (a page, a search, an MCP server's answer), which the reply it wakes then counts as read.
+ */
+export interface LastReply {
+  text: string
+  status: MessageStatus
+  error: string | null
+  outside: boolean
+}
 
 /** What GitHub says of a pull request, for a wait on its checks. */
 export interface CarryOnGitHub {
@@ -52,10 +96,15 @@ export interface CarryOnDeps {
   /** Whether the chat is still there, not deleted nor done: a wait for one that isn't is dropped. */
   exists(chatId: string): Promise<boolean>
   /**
-   * Sends pockagent's message in the chat, which starts the new turn. Rejects when it can't, with
-   * `notStarted` when nothing was saved (the folder held, a spending limit), so it's tried again.
+   * Sends pockagent's message in the chat, with `files` attached, which starts the new turn. Rejects
+   * when it can't, with `notStarted` when nothing was saved (the folder held, a spending limit), so
+   * it's tried again.
    */
-  send(chatId: string, text: string): Promise<void>
+  send(chatId: string, text: string, files?: AttachmentInput[]): Promise<void>
+  /** Where a chat a wait is on has got to. Only needed for waits on chats. */
+  look?(chatId: string): Promise<ChatLook>
+  /** A chat's reply with this ID, else its last, or null. Only needed for waits on chats. */
+  lastReply?(chatId: string, messageId?: string): Promise<LastReply | null>
   /** Sending failed: said where you'll see it, once for each reason. */
   failed(chatId: string, message: string): void
   now?: () => number
@@ -65,6 +114,8 @@ export interface CarryOnDeps {
 export type CarryOnAsk =
   | { kind: 'checks'; folder: string; repo: string; pr: number; url: string; head?: string; was?: string }
   | { kind: 'time'; minutes: number }
+  /** A chat start_chat just started, by its title then, and the model named for it. */
+  | { kind: 'chat'; chatId: string; title: string; model?: string }
 
 /** Where a wait on checks is: still going, or the message to send. */
 export type ChecksVerdict = { kind: 'wait'; said: string } | { kind: 'done'; text: string }
@@ -102,17 +153,97 @@ export function judgeChecks(
   return done(`${pr}’s checks all passed.`)
 }
 
+/** What a wait is on, in a few words, for the model told it's replaced: "#642’s checks". */
+export function carryOnWords(wait: CarryOn): string {
+  if (wait.on.kind === 'checks') return `#${wait.on.pr}’s checks`
+  if (wait.on.kind === 'time') return 'a timer'
+  return namesList(wait.on.chats.map((c) => quotedTitle(c.title)))
+}
+
 /** pockagent's message for the new turn: what happened, and what the model said it would do. */
 export function carryOnText(wait: CarryOn, what: string): string {
   return `${what} You asked to carry on when this was done: ${wait.then}`
 }
 
+/** Where one chat a wait was on ended up, as the wake-up says it. */
+function chatEnded(chat: WaitedChat, reply: LastReply | null): string {
+  const name = `[${quotedTitle(chat.title)}](${chatLink(chat.id)})`
+  if (chat.how === 'deleted') return `${name} was deleted before it finished, so there’s nothing to pass on.`
+  if (chat.state !== 'ended')
+    return `${name} is waiting to carry on by itself, and pockagent stopped waiting for it after six hours: read_chat shows where it’s got to.`
+  const done = chat.how === 'done' ? ' It was marked done.' : ''
+  if (!reply) return `${name} ended without a reply.${done}`
+  if (reply.status === 'error')
+    return `${name} failed: ${(reply.error ?? 'its reply didn’t finish').replace(/[.!]?$/, '.')}${done}`
+  if (reply.status === 'stopped') return `${name} was stopped before it finished.${done}`
+  if (reply.status === 'streaming') return `${name}’s reply was cut off when pockagent quit.${done}`
+  return `${name} has finished.${done}`
+}
+
+/**
+ * pockagent's message when the chats a wait was on have ended (or it stopped waiting): where each
+ * got to, with a link, and each one's last message attached, cut as read_chat cuts a chat; several
+ * share that much between them. The model's note follows, as for any wait.
+ */
+export function chatsMessage(
+  wait: CarryOn & { on: { kind: 'chats' } },
+  replies: (LastReply | null)[],
+): { text: string; files: AttachmentInput[] } {
+  const { chats } = wait.on
+  const share = Math.max(MIN_SHARE, Math.floor(MAX_READ / chats.length))
+  const files: AttachmentInput[] = chats.flatMap((chat, i) => {
+    const reply = chat.how === 'deleted' ? null : replies[i]
+    const text = reply?.text.trim()
+    if (!reply || !text) return []
+    return [
+      {
+        kind: 'chat' as const,
+        name: chat.title,
+        mediaType: 'text/markdown',
+        data: new TextEncoder().encode(cutText(text, share, 'message')),
+        chat: {
+          chatId: chat.id,
+          title: chat.title,
+          form: 'reply' as const,
+          ...(reply.outside && { outside: true as const }),
+        },
+      },
+    ]
+  })
+  const lines = chats.map((chat, i) => chatEnded(chat, replies[i] ?? null))
+  const attached = !files.length
+    ? ''
+    : chats.length === 1
+      ? 'Its last message is attached.'
+      : files.length === chats.length
+        ? 'Their last messages are attached.'
+        : `The last ${files.length === 1 ? 'message' : 'messages'} of ${namesList(files.map((f) => quotedTitle(f.name)))} ${files.length === 1 ? 'is' : 'are'} attached.`
+  const what =
+    chats.length === 1
+      ? [lines[0], attached].filter(Boolean).join(' ')
+      : ['The chats you started:', lines.map((l) => `- ${l}`).join('\n'), attached].filter(Boolean).join('\n\n')
+  return { text: carryOnText(wait, what), files }
+}
+
+/** Whether every chat the wait is on has ended, or it's waited long enough on the rest. */
+function settled(wait: CarryOn & { on: { kind: 'chats' } }, now: number): boolean {
+  const going = wait.on.chats.filter((c) => c.state !== 'ended')
+  return !going.length || (now - wait.askedAt >= CHATS_GIVE_UP_MS && going.every((c) => c.state === 'waits'))
+}
+
 /**
  * The waits, looked at every minute and whenever a chat stops being busy. One wait a chat: a new
- * one replaces it, as the model's latest plan.
+ * one replaces it, as the model's latest plan; a chat started to wait on joins a wait on chats
+ * rather than replacing it, so several started together wake it once.
  */
 export class CarryOnWatch {
   private running = false
+  /** A look at the waits on chats runs, and another was asked for meanwhile. */
+  private lookingAtChats = false
+  private lookAgain = false
+  /** The next look at the waits on chats, for one seen idle a moment ago: when it's due. */
+  private soon?: ReturnType<typeof setTimeout>
+  private soonAt = Infinity
 
   constructor(private deps: CarryOnDeps) {}
 
@@ -124,23 +255,86 @@ export class CarryOnWatch {
     return this.deps.load()
   }
 
-  /** Asks for a wait in the chat, replacing one it had. */
+  /**
+   * Asks for a wait in the chat, replacing one it had; a chat to wait on joins a wait on chats it
+   * had instead (its note the latest given), even one that settled while this reply runs.
+   */
   ask(chatId: string, ask: CarryOnAsk, then: string): CarryOn {
     const now = this.now()
+    const had = this.deps.load().find((w) => w.chatId === chatId)
+    if (ask.kind === 'chat' && had?.on.kind === 'chats') {
+      const chats: WaitedChat[] = [
+        ...had.on.chats.filter((c) => c.id !== ask.chatId),
+        { id: ask.chatId, title: ask.title, ...(ask.model && { model: ask.model }), state: 'running' },
+      ]
+      const joined: CarryOn = {
+        ...had,
+        then: then.trim() || had.then,
+        on: { kind: 'chats', chats },
+        said: chatsSaid(chats),
+        ready: undefined,
+        stuck: undefined,
+      }
+      this.put(this.deps.load().map((w) => (w.id === had.id ? joined : w)))
+      return joined
+    }
     const on: CarryOn['on'] =
       ask.kind === 'time'
         ? { kind: 'time', at: now + Math.max(1, Math.min(MAX_MINUTES, Math.round(ask.minutes))) * 60_000 }
-        : { kind: 'checks', folder: ask.folder, repo: ask.repo, pr: ask.pr, url: ask.url, head: ask.head, was: ask.was }
+        : ask.kind === 'chat'
+          ? {
+              kind: 'chats',
+              chats: [{ id: ask.chatId, title: ask.title, ...(ask.model && { model: ask.model }), state: 'running' }],
+            }
+          : {
+              kind: 'checks',
+              folder: ask.folder,
+              repo: ask.repo,
+              pr: ask.pr,
+              url: ask.url,
+              head: ask.head,
+              was: ask.was,
+            }
     const wait: CarryOn = {
       id: `${now.toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
       chatId,
       askedAt: now,
       then: then.trim() || 'carry on with the task.',
       on,
-      said: on.kind === 'time' ? 'Waiting for the time to come.' : `Waiting for #${on.pr}’s checks.`,
+      said:
+        on.kind === 'time'
+          ? 'Waiting for the time to come.'
+          : on.kind === 'chats'
+            ? chatsSaid(on.chats)
+            : `Waiting for #${on.pr}’s checks.`,
     }
     this.put([...this.deps.load().filter((w) => w.chatId !== chatId), wait])
     return wait
+  }
+
+  /**
+   * A started chat undone (its chip's Undo, which stops and deletes it): no longer waited on, and a
+   * wait left on nothing goes, so undoing it doesn't wake the chat that started it.
+   */
+  forget(chatId: string): void {
+    const list = this.deps.load()
+    if (!list.some((w) => w.on.kind === 'chats' && w.on.chats.some((c) => c.id === chatId))) return
+    this.put(
+      list.flatMap((w): CarryOn[] => {
+        if (w.on.kind !== 'chats' || !w.on.chats.some((c) => c.id === chatId)) return [w]
+        const chats = w.on.chats.filter((c) => c.id !== chatId)
+        return chats.length ? [{ ...w, on: { kind: 'chats', chats }, said: chatsSaid(chats) }] : []
+      }),
+    )
+    // The others may all have ended already.
+    void this.lookAtChats().catch(() => {})
+  }
+
+  /** Stops the look due soon, for quitting. */
+  stop(): void {
+    clearTimeout(this.soon)
+    this.soon = undefined
+    this.soonAt = Infinity
   }
 
   /** Stops the chat's wait (or the one with this id): the one stopped, or null. */
@@ -157,13 +351,37 @@ export class CarryOnWatch {
     if (this.running) return
     this.running = true
     try {
-      // Each as it is now: one stopped, sent or replaced meanwhile is passed over.
-      for (const { id } of this.deps.load()) {
+      // Each as it is now: one stopped, sent or replaced meanwhile is passed over. Waits on chats
+      // have their own look, one at a time, which status changes ask for too.
+      for (const { id } of this.deps.load().filter((w) => w.on.kind !== 'chats')) {
         const wait = this.deps.load().find((w) => w.id === id)
         if (wait) await this.step(wait).catch(() => {})
       }
     } finally {
       this.running = false
+    }
+    await this.lookAtChats()
+  }
+
+  /**
+   * Looks at the waits on chats only: when a chat they're on, or the one waiting, starts or stops
+   * being busy or needing you, when one is marked done or deleted, and each minute, so a started
+   * chat's end wakes the one waiting on it at once. One look at a time; one asked for during a look
+   * runs after it, so no change is missed.
+   */
+  async lookAtChats(): Promise<void> {
+    if (this.lookingAtChats) return void (this.lookAgain = true)
+    this.lookingAtChats = true
+    try {
+      do {
+        this.lookAgain = false
+        for (const { id } of this.deps.load().filter((w) => w.on.kind === 'chats')) {
+          const wait = this.deps.load().find((w) => w.id === id)
+          if (wait) await this.step(wait).catch(() => {})
+        }
+      } while (this.lookAgain)
+    } finally {
+      this.lookingAtChats = false
     }
   }
 
@@ -176,6 +394,7 @@ export class CarryOnWatch {
   private async step(wait: CarryOn): Promise<void> {
     if (!(await this.deps.exists(wait.chatId))) return void this.cancel(wait.id)
     if (wait.ready) return this.fire(wait, wait.ready)
+    if (wait.on.kind === 'chats') return this.stepChats(wait as CarryOn & { on: { kind: 'chats' } })
     if (wait.on.kind === 'time') {
       if (this.now() >= wait.on.at) await this.fire(wait, carryOnText(wait, 'The time you asked for is up.'))
       return
@@ -225,19 +444,96 @@ export class CarryOnWatch {
   }
 
   /**
+   * A wait on chats: where each has got to, kept for the row and its tooltip, and once every one
+   * has ended, the message. One that ended stays ended, whatever another look saw meanwhile.
+   */
+  private async stepChats(wait: CarryOn & { on: { kind: 'chats' } }): Promise<void> {
+    const looks = await Promise.all(
+      wait.on.chats.map((c) => (c.state === 'ended' || !this.deps.look ? null : this.deps.look(c.id))),
+    )
+    const at = this.now()
+    const seen = new Map(
+      wait.on.chats.map((c, i): [string, WaitedChat] => {
+        const look = looks[i]
+        if (!look) return [c.id, c]
+        if (look.state === 'deleted') return [c.id, { ...c, state: 'ended', how: 'deleted', idleSince: undefined }]
+        if (look.state !== 'idle')
+          return [
+            c.id,
+            { ...c, title: look.title, state: look.state === 'busy' ? 'running' : look.state, idleSince: undefined },
+          ]
+        // Idle for a moment first: between a reply and the next (its own carry-on, a message queued
+        // there), a chat is idle for an instant. A minute after one you stopped, to correct it.
+        const grace = look.reply?.status === 'stopped' ? STOPPED_GRACE_MS : CARRY_ON_FREE_MS
+        const since = c.idleSince ?? at
+        if (at - since < grace) {
+          this.lookIn(grace - (at - since))
+          return [c.id, { ...c, title: look.title, idleSince: since }]
+        }
+        const ended: WaitedChat = { ...c, title: look.title, state: 'ended', idleSince: undefined }
+        if (look.reply) ended.reply = look.reply.id
+        if (look.done) ended.how = 'done'
+        return [c.id, ended]
+      }),
+    )
+    // As it is now: stopped, sent, or joined by another chat while it looked. One that ended
+    // stays ended, whatever another look saw meanwhile.
+    const current = this.deps.load().find((w) => w.id === wait.id)
+    if (current?.on.kind !== 'chats') return
+    const chats = current.on.chats.map((c) => (c.state === 'ended' ? c : (seen.get(c.id) ?? c)))
+    this.update(wait.id, { on: { kind: 'chats', chats }, said: chatsSaid(chats) })
+    const next = { ...current, on: { kind: 'chats' as const, chats } }
+    // What's kept as `ready` while this chat is busy; the message itself is written as it's sent.
+    if (settled(next, at)) return this.fire(next, chatsSaid(chats))
+  }
+
+  /** Looks at the waits on chats again in `ms`, unless a look is due sooner already. */
+  private lookIn(ms: number): void {
+    const at = this.now() + ms
+    if (this.soon && this.soonAt <= at) return
+    clearTimeout(this.soon)
+    this.soonAt = at
+    this.soon = setTimeout(() => {
+      this.soon = undefined
+      this.soonAt = Infinity
+      void this.lookAtChats().catch(() => {})
+    }, ms + 50)
+  }
+
+  /**
    * Sends the message, or keeps it for when the chat is free. Only while the wait is still there:
    * stopped, marked done or sent while GitHub was asked, it isn't sent.
    */
   private async fire(wait: CarryOn, text: string): Promise<void> {
     // Marked done or deleted since, by any path (Move to new chat included): it goes, unsent.
     if (!(await this.deps.exists(wait.chatId))) return void this.cancel(wait.id)
+    // A wait on chats: the replies they ended with, read before it's taken off the list, so a
+    // failure to read leaves it for the next look.
+    const before = this.deps.load().find((w) => w.id === wait.id)
+    const replies =
+      before?.on.kind === 'chats' && !this.deps.busy(wait.chatId)
+        ? await Promise.all(
+            before.on.chats.map((c) =>
+              c.how === 'deleted' || !this.deps.lastReply ? null : this.deps.lastReply(c.id, c.reply),
+            ),
+          )
+        : null
     const now = this.deps.load().find((w) => w.id === wait.id)
     if (!now) return
+    // Joined by another chat since it settled (a start_chat later in the same reply): not yet.
+    if (now.on.kind === 'chats' && !settled({ ...now, on: now.on }, this.now()))
+      return this.update(wait.id, { ready: undefined, stuck: undefined })
     if (this.deps.busy(wait.chatId)) return this.update(wait.id, { ready: text, stuck: undefined })
+    // Read for another list of chats than this one (one joined while they were read): next look.
+    if (now.on.kind === 'chats' && (!replies || JSON.stringify(before?.on) !== JSON.stringify(now.on)))
+      return void this.lookIn(0)
     // Gone before it's sent, so a second pass, or a new wait asked in the turn, isn't touched.
     this.put(this.deps.load().filter((w) => w.id !== wait.id))
     try {
-      await this.deps.send(wait.chatId, text)
+      if (now.on.kind === 'chats') {
+        const message = chatsMessage({ ...now, on: now.on }, replies!)
+        await this.deps.send(wait.chatId, message.text, message.files)
+      } else await this.deps.send(wait.chatId, text)
     } catch (error) {
       const { message, notStarted } = error as Error & { notStarted?: boolean }
       const said = `Couldn’t carry on yet: ${message.replace(/[.!]?$/, '.')} It tries again in a minute.`
