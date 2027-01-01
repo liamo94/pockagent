@@ -1180,16 +1180,6 @@ are a few each. The default terminal went under Ongoing: working in a folder.
     state it shows), and by Merge when green (15.6), which already waits on checks.
   - A new kind in `ChatStatus` (`shared/chat-status.ts`).
 
-**Skills and / commands** (Liam, 31 December 2026). Skills get a menu of their own on `$`, as in
-Codex, and stay in / at the bottom. / gains the commands people type in Claude Code and Codex.
-Five pull requests and a review. A review on 31 December checked this against the code; its fixes
-are in. Skills under `$`, the / commands, `/btw`, `/clear` and the review commands are built
-(HISTORY.md); a review of them all follows.
-
-- **Order:** `$`, the / commands, `/btw`, `/clear` and the review commands (built), then a review
-  of them all. Each changes the composer, so each is checked in the built app and adds a CHANGELOG
-  line.
-
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.
 pockagent stays on this Mac with the chats, the keys, the window and the asking before each step;

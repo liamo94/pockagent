@@ -2160,8 +2160,8 @@ What Phase 15's reviews left under ROADMAP's "After Phase 15's git", the small o
 
 ## Skills and / commands (from 31 December 2026)
 
-ROADMAP's "Skills and / commands", from Liam's ask on 31 December: a stack of four pull requests,
-then a review.
+ROADMAP's "Skills and / commands", from Liam's ask on 31 December: a stack of five pull requests,
+then a review. The section left ROADMAP once the review was in.
 
 - **Skills under `$`.** `$` at the start of a word opens a menu of the chat's skills
   (`SkillMenu.tsx`); picking one, or typing `$name` and a space, writes `$name` as a link and sends
