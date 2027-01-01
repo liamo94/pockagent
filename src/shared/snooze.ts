@@ -30,6 +30,9 @@ export const SNOOZE_WHEN_MAX = 60
 const MINUTE = 60_000
 const HOUR = 60 * MINUTE
 
+/** The furthest ahead a snooze can be: ten years. */
+const MAX_AHEAD = 10 * 366 * 24 * HOUR
+
 /** The time a day starts at when you name the day alone: "tomorrow" is tomorrow at 9. */
 const MORNING = 9
 
@@ -191,7 +194,9 @@ export function snoozeAt(words: string, now: number): number | null {
     .trim()
     .replace(/^(until|till|til|for)\s+/, '')
   if (!text) return null
-  const future = (time: number | null): number | null => (time !== null && time > now ? time : null)
+  // At least a minute ahead, so it isn't gone before you pick it, and not past what a date can hold.
+  const future = (time: number | null): number | null =>
+    time !== null && time >= now + MINUTE && time <= now + MAX_AHEAD ? time : null
 
   const rel = /^(?:in\s+)?(an?|\d+(?:\.\d+)?)\s*([a-z]+)$/.exec(text)
   if (rel && UNITS[rel[2]!] && (text.startsWith('in ') || /^\d/.test(text))) {

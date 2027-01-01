@@ -5167,13 +5167,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
   - **Back at the top** by `unsnoozed_at` counting as its newest activity (`last_active_at`), so
     every list that sorts by that agrees, its time says "now", and Move old chats to Done counts
     from then. Undo of a snooze clears it without that, so the chat goes back where it was.
-  - **A tool waiting for your answer brings it back early,** without the snooze notification
-    (the card's own says it). A failed reply doesn't: it can wait. Sending a message in it
+  - **A tool starting to wait for your answer brings it back early,** without the snooze
+    notification (the card's own says it). Only as the wait starts: a chat you snooze while a card
+    waits stays snoozed. A failed reply doesn't bring it back: it can wait.
+  - **Keep chats never erases a snoozed chat** while it waits, as with a bookmarked one: you've
+    said you'll come back to it. Sending a message in it
     unsnoozes it, as it does a done chat; pockagent's own (Carry on when done) doesn't.
   - **Times are words** ("in 3 hours", "today 18:00", "saturday 9:00", `shared/snooze.ts`), the
     same words Pick a time… reads, so Settings needs no pickers and a time like "This evening"
     is left out once it's gone for the day. Two at the same moment (tomorrow morning and this
     weekend, on a Friday) show once.
+  - **A time must be at least a minute ahead** and at most ten years, in the parser and again in
+    main; the window says so before the chat leaves the list, and toasts only once it's snoozed.
   - **A temporary chat can't be snoozed:** it's in no list, and gone once you leave it. Snoozing a
     done chat takes it out of Done; marking a snoozed chat done ends the snooze.
   - **The notification** shows unless you're in pockagent (the window showing with the keyboard),

@@ -64,6 +64,9 @@ describe('snoozeAt', () => {
     for (const words of ['', 'whenever', 'in 3 bananas', '25:00', '13pm', '31 feb', 'tomorrow at lunchtime', 'jan'])
       expect(snoozeAt(words, now)).toBeNull()
     expect(snoozeAt('today 9:00', now)).toBeNull()
+    // Gone before you could pick it, or past what a date can hold.
+    expect(snoozeAt('in 0.0001 minutes', now)).toBeNull()
+    expect(snoozeAt('in 999999999 days', now)).toBeNull()
     expect(snoozeAt('2026-06-01', now)).toBeNull()
   })
 })

@@ -1055,6 +1055,17 @@ describe('SqliteChatStore', () => {
     expect(rawDb(store).prepare('SELECT id FROM chats').all()).toEqual([{ id: pinned.id }])
   })
 
+  it('never erases a snoozed chat for Keep chats while it waits', async () => {
+    const day = 24 * 60 * 60 * 1000
+    const snoozed = await store.createChat(model)
+    await store.setSnoozed([snoozed.id], clock + 60 * day)
+    await store.createChat(model)
+    clock += 40 * day
+    expect(await store.countUnusedChats(30 * day)).toBe(1)
+    await store.purgeDeleted(30 * day)
+    expect((await store.listChats()).map((c) => c.id)).toEqual([snoozed.id])
+  })
+
   it('shrinks the write-ahead log back after a big attachment', async () => {
     const path = join(mkdtempSync(join(tmpdir(), 'pockagent-db-')), 'chats.sqlite')
     const onDisk = new SqliteChatStore(path)

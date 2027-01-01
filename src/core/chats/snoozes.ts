@@ -7,6 +7,8 @@
 
 /** The longest it waits between looks, in case a timer ran slow. */
 export const SNOOZE_LOOK_MAX_MS = 60 * 60_000
+/** How soon it looks again after a look failed (the database busy, say). */
+export const SNOOZE_RETRY_MS = 60_000
 
 export interface SnoozesDeps {
   /** The snoozed chats, and when each comes back (ChatStore.snoozedChats). */
@@ -53,24 +55,30 @@ export class Snoozes {
   }
 
   private async look(): Promise<string[]> {
-    const snoozed = await this.deps.snoozed()
-    const now = this.now()
-    const due = snoozed.filter((s) => s.until <= now).map((s) => s.id)
-    this.until = new Map(snoozed.filter((s) => s.until > now).map((s) => [s.id, s.until]))
-    if (due.length > 0) {
-      await this.deps.wake(due)
-      this.deps.woke(due)
+    try {
+      const snoozed = await this.deps.snoozed()
+      const now = this.now()
+      const due = snoozed.filter((s) => s.until <= now).map((s) => s.id)
+      this.until = new Map(snoozed.filter((s) => s.until > now).map((s) => [s.id, s.until]))
+      if (due.length > 0) {
+        await this.deps.wake(due)
+        this.deps.woke(due)
+      }
+      this.schedule(now)
+      return due
+    } catch (error) {
+      // It tries again soon rather than leaving chats snoozed past their time.
+      this.schedule(this.now(), SNOOZE_RETRY_MS)
+      throw error
     }
-    this.schedule(now)
-    return due
   }
 
-  private schedule(now: number): void {
+  private schedule(now: number, retry?: number): void {
     clearTimeout(this.timer)
     this.timer = undefined
-    if (this.stopped || this.until.size === 0) return
-    const next = Math.min(...this.until.values())
-    const wait = Math.max(0, Math.min(next - now, SNOOZE_LOOK_MAX_MS))
+    if (this.stopped || (this.until.size === 0 && retry === undefined)) return
+    const next = this.until.size > 0 ? Math.min(...this.until.values()) : Infinity
+    const wait = Math.max(0, Math.min(next - now, retry ?? SNOOZE_LOOK_MAX_MS))
     this.timer = setTimeout(() => void this.check().catch(() => {}), wait)
   }
 

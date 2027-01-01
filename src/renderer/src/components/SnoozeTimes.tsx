@@ -35,10 +35,14 @@ function whenText(words: string, now: number): { text: string; bad: boolean } {
 export function SnoozeTimes({ times, update }: { times: SnoozeTime[]; update: (patch: Partial<Settings>) => void }) {
   // Drafts, so a half-typed time isn't saved (or thrown away) until the field is left.
   const [drafts, setDrafts] = useState<SnoozeTime[]>(times)
+  // The times as last seen, and the last ones saved from here: only a change from elsewhere (Reset,
+  // another window) replaces the drafts, so a row still being fixed isn't lost to a save.
   const [was, setWas] = useState(times)
+  const [saved, setSaved] = useState<SnoozeTime[] | null>(null)
   if (!same(was, times)) {
     setWas(times)
-    setDrafts(times)
+    if (!saved || !same(saved, times)) setDrafts(times)
+    setSaved(null)
   }
   // When Settings opened, for the "Next:" lines.
   const [now] = useState(Date.now)
@@ -46,7 +50,9 @@ export function SnoozeTimes({ times, update }: { times: SnoozeTime[]; update: (p
     setDrafts(next)
     const good = next.filter((t) => t.name.trim() && !whenText(t.when, now).bad)
     const tidy = good.map((t) => ({ name: t.name.trim(), when: t.when.trim() }))
-    if (!same(tidy, times)) update({ snoozeTimes: tidy })
+    if (same(tidy, times)) return
+    setSaved(tidy)
+    update({ snoozeTimes: tidy })
   }
   const change = (i: number, patch: Partial<SnoozeTime>): void =>
     setDrafts(drafts.map((t, j) => (j === i ? { ...t, ...patch } : t)))

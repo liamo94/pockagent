@@ -1538,7 +1538,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
                 )}
               </>
             ) : (
+              // Every chat snoozed: Snoozed says where they are.
               listed.length === 0 &&
+              snoozed.length === 0 &&
               (filter ? (
                 <EmptyState
                   title="No chats here yet"

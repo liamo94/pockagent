@@ -2032,8 +2032,11 @@ export const useStore = create<StoreState>()((set, get) => {
       set({ chatSelection: NO_SELECTION })
       if (changing.length === 0) return
       const ids = changing.map((c) => c.id)
-      reportErrors(api.chats.snooze(ids, until))
-      if (until !== null && ids.includes(get().currentChatId ?? '')) void get().openChat(null)
+      // A time that's gone (a choice left open past it) is said now, before the chat leaves.
+      if (until !== null && until <= Date.now()) {
+        toast.error('That time has gone. Pick another.')
+        return
+      }
       const what = changing.length === 1 ? `“${changing[0]!.title}”` : countOf(changing.length, 'chat')
       // Undo puts each back as it was: done, snoozed till another time, or in the list where it was.
       const undo = (): void => {
@@ -2046,9 +2049,16 @@ export const useStore = create<StoreState>()((set, get) => {
           else if (c.snoozedUntil === null) reportErrors(api.chats.snooze([c.id], null, false))
         }
       }
-      toast(until === null ? `Unsnoozed ${what}.` : `Snoozed ${what} until ${snoozeLabel(until)}.`, {
-        action: { label: 'Undo', onClick: undo },
-      })
+      // Said once it's done, so a refusal isn't followed by "Snoozed".
+      api.chats.snooze(ids, until).then(
+        () => {
+          if (until !== null && ids.includes(get().currentChatId ?? '')) void get().openChat(null)
+          toast(until === null ? `Unsnoozed ${what}.` : `Snoozed ${what} until ${snoozeLabel(until)}.`, {
+            action: { label: 'Undo', onClick: undo },
+          })
+        },
+        (error: Error) => toast.error(error.message),
+      )
     },
 
     snoozeWith(chats) {

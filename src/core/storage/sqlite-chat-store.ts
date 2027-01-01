@@ -2667,13 +2667,14 @@ export class SqliteChatStore implements ChatStore {
 
   /**
    * Chats whose last message (or start, with none) is before `before`, deleted ones too unless not
-   * `deleted`. Pinned ones are kept (11.1), unless deleted.
+   * `deleted`. Pinned ones are kept (11.1), and snoozed ones, which you've said you'll come back
+   * to, unless deleted.
    */
   private unusedChats(before: number, deleted = true): string[] {
     const rows = this.db
       .prepare(
         `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats)
-         WHERE last_active_at < ? AND (pinned IS NULL OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
+         WHERE last_active_at < ? AND ((pinned IS NULL AND snoozed_until IS NULL) OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
       )
       .all(before) as { id: string }[]
     return rows.map((r) => r.id)

@@ -740,6 +740,8 @@ async function start(): Promise<void> {
   // has nothing to free.
   let carryOns: CarryOnWatch | null = null
   let snoozes: Snoozes | null = null
+  // The chats a tool was waiting in at the last status change: only a new wait brings a snoozed one back.
+  let neededYou = new Set<string>()
   /** Ready waits about to go as their chat frees (`CARRY_ON_FREE_MS`): cleared at quit. */
   const freeTimers = new Set<ReturnType<typeof setTimeout>>()
 
@@ -906,9 +908,12 @@ async function start(): Promise<void> {
     onStatusesChanged: (statuses) => {
       tray.setStatuses(statuses)
       onRunningChanged()
-      // A snoozed chat that needs you (a tool waiting for your answer) comes back early.
-      for (const [chatId, status] of Object.entries(statuses))
-        if (needsYou(status) && snoozes?.isSnoozed(chatId)) void snoozes.bringBack(chatId).catch(() => {})
+      // A snoozed chat that comes to need you (a tool starts waiting for your answer) comes back
+      // early. Only as the wait starts: one you snoozed while it waited stays snoozed.
+      const needing = new Set(Object.keys(statuses).filter((chatId) => needsYou(statuses[chatId])))
+      for (const chatId of needing)
+        if (!neededYou.has(chatId) && snoozes?.isSnoozed(chatId)) void snoozes.bringBack(chatId).catch(() => {})
+      neededYou = needing
       // A wait that settled while a reply ran goes once it ends, after a moment, so a message of
       // yours queued in the composer goes first.
       for (const wait of carryOns?.list() ?? [])

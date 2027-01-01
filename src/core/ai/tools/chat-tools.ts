@@ -424,7 +424,13 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
         : (await deps.listChats())
             .filter((c) => !c.archivedAt)
             .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
-            .map((c) => ({ id: c.id, title: c.title, lastUsed: when(c.lastActiveAt), done: false }))
+            .map((c) => ({
+              id: c.id,
+              title: c.title,
+              lastUsed: when(c.lastActiveAt),
+              done: false,
+              ...(c.snoozedUntil ? { snoozedUntil: when(c.snoozedUntil) } : {}),
+            }))
       const others = found.filter((c) => c.id !== chat.id).slice(0, FOUND)
       return others.length > 0 ? others : 'No chats found.'
     },

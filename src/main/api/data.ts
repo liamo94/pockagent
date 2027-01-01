@@ -13,7 +13,7 @@ const pad = (n: number): string => String(n).padStart(2, '0')
  * setup as a zip, here or on another Mac. Main keeps the export you picked until you import or
  * cancel, and the last import until another, for Undo.
  */
-export const dataApi = ({ store, chatWindow, emit }: AppContext): ApiGroups['data'] => {
+export const dataApi = ({ store, chatWindow, emit, snoozes }: AppContext): ApiGroups['data'] => {
   let picked: (ReturnType<typeof readExport> & { file: string }) | null = null
   let lastImport: ImportUndo | null = null
   /** Prompts, personas, projects and memory have lists of their own to refresh; chats tell the store. */
@@ -65,6 +65,8 @@ export const dataApi = ({ store, chatWindow, emit }: AppContext): ApiGroups['dat
       lastImport = store.applyImport(store.planImport(picked.rows), picked.blob)
       picked = null
       setupChanged()
+      // Snoozed chats it brought need the timer, and may be due already.
+      void snoozes.check().catch(() => {})
     },
     cancelImport: async () => {
       picked = null

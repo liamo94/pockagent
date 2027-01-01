@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SNOOZE_LOOK_MAX_MS, Snoozes } from './snoozes'
+import { SNOOZE_LOOK_MAX_MS, SNOOZE_RETRY_MS, Snoozes } from './snoozes'
 
 describe('Snoozes', () => {
   let now: number
@@ -55,6 +55,26 @@ describe('Snoozes', () => {
     await vi.advanceTimersByTimeAsync(SNOOZE_LOOK_MAX_MS)
     expect(look).toHaveBeenCalledTimes(2)
     expect(woke).toEqual([])
+  })
+
+  it('tries again soon after a look fails, with nothing else snoozed to set the timer', async () => {
+    let fail = true
+    const flaky = new Snoozes({
+      snoozed: async () => {
+        if (fail) throw new Error('database is locked')
+        return snoozed
+      },
+      wake: async (ids) => {
+        snoozed = snoozed.filter((s) => !ids.includes(s.id))
+      },
+      woke: (ids) => woke.push(ids),
+    })
+    snoozed = [{ id: 'due', until: now - 1 }]
+    await expect(flaky.check()).rejects.toThrow('locked')
+    fail = false
+    await vi.advanceTimersByTimeAsync(SNOOZE_RETRY_MS)
+    expect(woke).toEqual([['due']])
+    flaky.stop()
   })
 
   it('brings one back early without saying so', async () => {
