@@ -7,11 +7,13 @@ const [a, b, c, d, e] = ['a', 'b', 'c', 'd', 'e'].map(chat) as [Chat, Chat, Chat
 const base = {
   found: null,
   listed: [a, b, c, d],
+  snoozed: [] as Chat[],
   archived: [e],
   headings: new Map([
     ['a', 'Today'],
     ['d', 'October'],
   ]),
+  showSnoozed: false,
   showArchived: false,
 }
 const shape = (entries: ReturnType<typeof sidebarEntries>) =>
@@ -28,6 +30,28 @@ describe('sidebarEntries', () => {
     const entries = sidebarEntries({ ...base, showArchived: true })
     expect(shape(entries)).toEqual(['a:Today', 'b', 'c', 'd:October', 'done', 'e'])
     expect(entries.at(-1)).toMatchObject({ kind: 'row', key: 'e' })
+  })
+
+  it('puts Snoozed after the list and before Done, with its chats under it once it’s opened', () => {
+    const s = chat('s')
+    expect(shape(sidebarEntries({ ...base, snoozed: [s] }))).toEqual([
+      'a:Today',
+      'b',
+      'c',
+      'd:October',
+      'snoozed',
+      'done',
+    ])
+    expect(shape(sidebarEntries({ ...base, snoozed: [s], showSnoozed: true, showArchived: true }))).toEqual([
+      'a:Today',
+      'b',
+      'c',
+      'd:October',
+      'snoozed',
+      's',
+      'done',
+      'e',
+    ])
   })
 
   it('has no Done when there are none', () => {

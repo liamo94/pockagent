@@ -214,6 +214,11 @@ export interface PockagentApi {
     /** Archives or unarchives several chats at once: archiving by itself (11.13) and its Undo. */
     setArchived(chatIds: string[], archived: boolean): Promise<void>
     /**
+     * Snoozes these chats until `until` (ms since the epoch), out of the list until then; null
+     * brings them back now, at the top (shared/snooze.ts), or with `top` false (Undo) where they were.
+     */
+    snooze(chatIds: string[], until: number | null, top?: boolean): Promise<void>
+    /**
      * Bookmarks a chat, at the end of Bookmarks' chats (⌘B), or takes its bookmark off. Named for the
      * Pinned section they replaced.
      */
@@ -1325,6 +1330,7 @@ export const API_METHODS = {
     archive: true,
     unarchive: true,
     setArchived: true,
+    snooze: true,
     pin: true,
     unpin: true,
     orderPinned: true,

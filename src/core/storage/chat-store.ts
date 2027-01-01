@@ -222,6 +222,14 @@ export interface ChatStore {
    */
   setArchivedMany(ids: string[], archived: boolean): Promise<void>
   /**
+   * Snoozes these chats until `until`, out of the list (and out of Done) until then; null brings
+   * them back, noting when (`unsnoozed_at`), which puts them at the top of the list; or, without
+   * `top` (Undo), where they were. Marking a chat done ends its snooze.
+   */
+  setSnoozed(ids: string[], until: number | null, top?: boolean): Promise<void>
+  /** The snoozed chats, not deleted ones, and when each comes back. */
+  snoozedChats(): Promise<{ id: string; until: number }[]>
+  /**
    * Pins a chat (11.1) after the other pinned chats, or unpins it. Pinning one that's pinned leaves
    * it where it is. An archived chat keeps its pin, for when it comes back.
    */

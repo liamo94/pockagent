@@ -409,6 +409,50 @@ describe('SqliteChatStore', () => {
     expect((await store.getChat(c.id))!.unarchivedAt).toBeNull()
   })
 
+  it('snoozes chats, brings them back at the top, and leaves them where they were on Undo', async () => {
+    const a = await store.createChat(model)
+    await store.addMessage({ chatId: a.id, role: 'user', parts: textParts('first') })
+    const b = await store.createChat(model)
+    await store.addMessage({ chatId: b.id, role: 'user', parts: textParts('second') })
+    const order = async (): Promise<string[]> => (await store.listChats()).map((c) => c.id)
+    expect(await order()).toEqual([b.id, a.id])
+
+    await store.setSnoozed([a.id], 50_000)
+    expect((await store.getChat(a.id))!.snoozedUntil).toBe(50_000)
+    expect(await store.snoozedChats()).toEqual([{ id: a.id, until: 50_000 }])
+    // Back: not snoozed, and at the top, as if something had just happened in it.
+    await store.setSnoozed([a.id], null)
+    expect((await store.getChat(a.id))!.snoozedUntil).toBeNull()
+    expect(await store.snoozedChats()).toEqual([])
+    expect(await order()).toEqual([a.id, b.id])
+
+    // Undo of a snooze (top false) leaves b where it was: below a.
+    await store.setSnoozed([b.id], 60_000)
+    await store.setSnoozed([b.id], null, false)
+    expect((await store.getChat(b.id))!.snoozedUntil).toBeNull()
+    expect(await order()).toEqual([a.id, b.id])
+  })
+
+  it('takes a snoozed chat out of Done, and marking it done ends its snooze', async () => {
+    const chat = await store.createChat(model)
+    await store.setArchived(chat.id, true)
+    await store.setSnoozed([chat.id], 50_000)
+    expect(await store.getChat(chat.id)).toMatchObject({ archivedAt: null, snoozedUntil: 50_000 })
+    await store.setArchived(chat.id, true)
+    expect((await store.getChat(chat.id))!.snoozedUntil).toBeNull()
+    // Bringing back a chat that isn't snoozed doesn't move it.
+    const before = (await store.getChat(chat.id))!.lastActiveAt
+    await store.setSnoozed([chat.id], null)
+    expect((await store.getChat(chat.id))!.lastActiveAt).toBe(before)
+  })
+
+  it('doesn’t list a deleted chat among the snoozed', async () => {
+    const chat = await store.createChat(model)
+    await store.setSnoozed([chat.id], 50_000)
+    await store.deleteChat(chat.id)
+    expect(await store.snoozedChats()).toEqual([])
+  })
+
   it('pins chats in the order you pin them, reorders them and unpins one (11.1)', async () => {
     const [a, b, c] = [await store.createChat(model), await store.createChat(model), await store.createChat(model)]
     const pins = async (): Promise<Record<string, number | null>> =>

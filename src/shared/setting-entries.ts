@@ -109,6 +109,7 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: ['archive chats', 'auto archive', 'old chats', 'tidy'],
     options: options(ARCHIVE_CHATS, (a) => ARCHIVE_CHATS_NAMES[a]),
   },
+  { kind: 'jump', label: 'Snooze times', section: 'Chat', words: ['snooze', 'remind', 'later'] },
   { kind: 'jump', label: 'Translate into', section: 'Chat', words: ['language'] },
   { kind: 'jump', label: 'Custom instructions', section: 'Chat', words: ['system prompt'] },
   { kind: 'jump', label: 'Memory', section: 'Memory', words: ['facts', 'remember'] },

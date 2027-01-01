@@ -10,6 +10,7 @@ import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
 import { ACCENT_PATTERN, type Accent } from './accent'
 import { customThemesSchema, isBuiltIn } from './custom-themes'
+import { DEFAULT_SNOOZE_TIMES, MAX_SNOOZE_TIMES, SNOOZE_NAME_MAX, SNOOZE_WHEN_MAX } from './snooze'
 import type { ProviderId } from './types'
 
 /**
@@ -212,6 +213,12 @@ export const settingsSchema = z
     keepChats: z.enum(KEEP_CHATS).default('forever').catch('forever'),
     /** Archive chats this long after their last message (11.13), while the window shows (shared/auto-archive.ts). */
     archiveChats: z.enum(ARCHIVE_CHATS).default('never').catch('never'),
+    /** The times Snooze offers, in your order (shared/snooze.ts): a name, and when in words. */
+    snoozeTimes: z
+      .array(z.object({ name: z.string().max(SNOOZE_NAME_MAX), when: z.string().max(SNOOZE_WHEN_MAX) }))
+      .max(MAX_SNOOZE_TIMES)
+      .default(DEFAULT_SNOOZE_TIMES)
+      .catch(DEFAULT_SNOOZE_TIMES),
     /** Only models on this Mac or your network, and nothing sent over the internet (shared/local-only.ts). */
     localOnly: z.boolean().default(false).catch(false),
     /** What reads replies aloud (12.25): one of this Mac's voices, or OpenAI's (core/ai/speech.ts). */

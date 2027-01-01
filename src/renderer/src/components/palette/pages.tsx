@@ -31,6 +31,7 @@ import { AskModelPage, PinNotePage, RememberPage, TaskPage } from './argument-pa
 import { SettingChoicePage } from './settings-page'
 import { ProjectsPage } from './project-page'
 import { TagsPage } from './tags-page'
+import { SnoozePage } from './snooze-page'
 import { ExportPage } from './export-page'
 import { SavedPage } from './saved-page'
 import { BookmarksPage } from './bookmarks-page'
@@ -86,6 +87,11 @@ export const PAGES: Record<PalettePage, Page> = {
   running: { placeholder: 'Search running chats…', Body: RunningPage },
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
+  snooze: {
+    placeholder: 'Snooze until… (“tomorrow 9am”, “friday”, “in 2 hours”)',
+    Body: SnoozePage,
+    empty: 'Type a time, like “tomorrow 9am”, “friday 3pm”, “in 2 hours” or “12 jan”.',
+  },
   export: { placeholder: 'Export what?', Body: ExportPage },
   bookmarks: {
     placeholder: 'Search bookmarks…',

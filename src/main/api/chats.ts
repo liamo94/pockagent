@@ -120,6 +120,7 @@ export const chatsApi = ({
   emit,
   merges,
   carryOns,
+  snoozes,
 }: AppContext): ApiGroups['chats'] => ({
   list: () => store.listChats(),
   create: async (start) => {
@@ -329,7 +330,11 @@ export const chatsApi = ({
     // The chat's text shouldn't outlive it. Undo doesn't need the copy: opening it again writes a new one.
     await rm(editorCopies(chatId), { recursive: true, force: true })
   },
-  restore: (chatId) => chats.restoreChat(chatId),
+  restore: async (chatId) => {
+    await chats.restoreChat(chatId)
+    // A snoozed chat brought back may be due now, or be the next to come back.
+    void snoozes.check().catch(() => {})
+  },
   // Done: the model's wait to carry on goes too (Liam). A merge still merges.
   archive: async (chatId) => {
     await store.setArchived(chatId, true)
@@ -342,6 +347,11 @@ export const chatsApi = ({
     if (!archived) return
     for (const chatId of chatIds) carryOns.cancel(chatId)
     tidy.soon()
+  },
+  snooze: async (chatIds, until, top = true) => {
+    if (until !== null && !(until > Date.now())) throw new Error('Pick a time that hasn’t gone yet.')
+    await store.setSnoozed(chatIds, until, top)
+    await snoozes.check()
   },
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),

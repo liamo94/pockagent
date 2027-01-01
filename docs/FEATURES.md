@@ -422,8 +422,9 @@ code block, ↩ on an empty last line to leave it) and lists.
 - **Back and forward** (shipped, 11.9). ⌘[ and ⌘] through the chats you've opened, like a
   browser, for hopping to a linked chat and back.
 - **A chat in its own window** (Later). Pop a chat out, so two sit side by side.
-- **Snooze a chat** (Later, Liam). Hide a chat until later today, tomorrow or a time you type; it
-  comes back at the top, unread, with a notification.
+- **Snooze a chat** (shipped, Liam). Hide a chat until later today, tomorrow or a time you type;
+  it waits under Snoozed and comes back at the top, unread, with a notification. The times on
+  offer are yours to change in Settings → Chat.
 - **A Waiting state** (Liam). A chat whose Merge when green waits shows an hourglass and "Waiting
   on #606's checks · 12m", apart from a running reply, in the chat list, ⌘K and the menu bar, with
   Stop waiting; one waiting on you (a failed check, a review) is amber. Waits the model asks for

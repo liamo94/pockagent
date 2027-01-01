@@ -1162,11 +1162,6 @@ are a few each. The default terminal went under Ongoing: working in a folder.
     - **A saved prompt is a one-step workflow,** still called Saved prompts. Add a step to one and
       it becomes a workflow, so there's one runner and one place in ⌘K, and scheduled prompts
       run workflows for free. One with no extra steps runs as now, so nothing is migrated.
-- **Snooze a chat**, as with an email. ⌘K → Snooze… and the row's ⋯ menu: Later today, This
-  evening, Tomorrow morning, Next week, or a time you type. The chat leaves the list for a Snoozed
-  section kept at the bottom like Done, and comes back at that time at the top, unread, with a
-  notification. Unsnooze from its row. Checked by the same timer as Move old chats to Done. To
-  decide: whether a snoozed chat that needs you (a card, a failed reply) comes back early.
 
 **Agents on another machine** (Liam, 24 December 2026). A Claude Code or Codex chat working in a
 folder on another computer you reach over SSH: a dev box, a VPS, a Mac mini at home, a cloud VM.

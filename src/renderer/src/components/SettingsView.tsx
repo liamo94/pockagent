@@ -52,6 +52,7 @@ import { rangeStart, usageReport } from '@shared/usage-report'
 import mangleIcon from '@/assets/mangle.png'
 import agentPathIcon from '@/assets/agent-path.png'
 import { Button } from '@/components/ui/button'
+import { SnoozeTimes } from './SnoozeTimes'
 import {
   Dialog,
   DialogContent,
@@ -817,6 +818,7 @@ export function SettingsView() {
             </DropdownMenuContent>
           </DropdownMenu>
         </Row>
+        <SnoozeTimes times={settings.snoozeTimes} update={update} />
         <Row label="Translate into" hint="For Translate, when you act on selected text">
           <Input
             key={settings.translateTo}

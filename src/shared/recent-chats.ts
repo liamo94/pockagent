@@ -1,7 +1,10 @@
 import type { Chat } from './types'
 
-/** In the chat list: not archived, and not a temporary chat (7.2), which no list shows. */
-export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.temporary
+/**
+ * In the chat list: not archived, not snoozed (it's under Snoozed until it comes back), and not a
+ * temporary chat (7.2), which no list shows.
+ */
+export const isListed = (chat: Chat): boolean => !chat.archivedAt && !chat.snoozedUntil && !chat.temporary
 
 /**
  * The bookmarked chats in the chat list, in the order you put them (⌘B's Bookmarks): ⌘1 to ⌘9 open

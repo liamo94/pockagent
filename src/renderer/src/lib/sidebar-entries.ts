@@ -2,10 +2,11 @@ import type { Chat } from '@shared/types'
 
 /**
  * One item of the sidebar's list, which draws only the items near the screen (10x hunt): a chat
- * with the date heading over it, or Done.
+ * with the date heading over it, Snoozed, or Done.
  */
 export type Entry =
   | { kind: 'done'; key: string }
+  | { kind: 'snoozed'; key: string }
   | {
       kind: 'row'
       key: string
@@ -18,20 +19,24 @@ export type Entry =
 /**
  * The list's items in order. A search shows its results alone, by relevance, with no headings.
  * Otherwise: every chat in the list, bookmarked or not (under its date heading, keyed by the first
- * chat under each), then Done and, opened, its chats. Done stays in view at the bottom of the
- * list while you scroll (Liam).
+ * chat under each), then Snoozed and, opened, its chats (soonest back first), then Done and,
+ * opened, its chats. Done stays in view at the bottom of the list while you scroll (Liam).
  */
 export function sidebarEntries(list: {
   found: { chat: Chat; snippet: string | null }[] | null
   listed: Chat[]
+  snoozed: Chat[]
   archived: Chat[]
   headings: Map<string, string>
+  showSnoozed: boolean
   showArchived: boolean
 }): Entry[] {
-  const { found, listed, archived, headings, showArchived } = list
+  const { found, listed, snoozed, archived, headings, showSnoozed, showArchived } = list
   if (found) return found.map(({ chat, snippet }) => ({ kind: 'row', key: chat.id, chat, snippet, searching: true }))
   return [
     ...listed.map((chat) => ({ kind: 'row' as const, key: chat.id, chat, heading: headings.get(chat.id) })),
+    ...(snoozed.length > 0 ? [{ kind: 'snoozed' as const, key: 'snoozed' }] : []),
+    ...(showSnoozed ? snoozed.map((chat) => ({ kind: 'row' as const, key: chat.id, chat })) : []),
     ...(archived.length > 0 ? [{ kind: 'done' as const, key: 'done' }] : []),
     ...(showArchived ? archived.map((chat) => ({ kind: 'row' as const, key: chat.id, chat })) : []),
   ]
@@ -48,6 +53,7 @@ export function entryHeight(entry: Entry, compact: boolean): number {
   const row = compact ? 24 : 50
   switch (entry.kind) {
     case 'done':
+    case 'snoozed':
       return 40
     case 'row':
       return row + (entry.heading ? 31 : 0)

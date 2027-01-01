@@ -500,6 +500,8 @@ const HANDLERS: Record<WindowCommandId, (ctx: CommandContext) => void> = {
   'new-temporary-chat': () => useStore.getState().newTemporaryChat(),
   'keep-chat': (ctx) => reportErrors(useStore.getState().keepChat(ctx.chat!)),
   'unarchive-chat': (ctx) => useStore.getState().unarchive(ctx.chat!),
+  'snooze-chat': () => useStore.getState().openPalette('snooze'),
+  'unsnooze-chat': (ctx) => useStore.getState().snoozeChats([ctx.chat!], null),
   'stop-waiting': (ctx) => stopChatWait(ctx.chat!.id),
   'bookmark-chat': (ctx) => useStore.getState().bookmarkChat(ctx.chat!),
   'remove-chat-bookmark': (ctx) => useStore.getState().unbookmarkChat(ctx.chat!),
