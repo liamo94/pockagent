@@ -411,8 +411,8 @@ const ChatRow = memo(function ChatRow({ chat, searching = false, snippet = null,
             Mark done
           </Item>
         )}
-        {/* For another chat (paste the link into its composer and it's linked in), other apps, or
-          `pockagent open|ask --chat ID`. A temporary chat isn't saved, so neither would open it. */}
+        {/* For another chat (paste the link into its composer and it's linked in), other apps,
+          or `pockagent open|ask --chat ID`. A temporary chat isn't saved, so can't be opened. */}
         {!chat.temporary && (
           <>
             <Separator />

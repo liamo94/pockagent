@@ -215,7 +215,8 @@ export interface PockagentApi {
     setArchived(chatIds: string[], archived: boolean): Promise<void>
     /**
      * Snoozes these chats until `until` (ms since the epoch), out of the list until then; null
-     * brings them back now, at the top (shared/snooze.ts), or with `top` false (Undo) where they were.
+     * brings them back now, at the top (shared/snooze.ts), or where they were with `top` false
+     * (Undo).
      */
     snooze(chatIds: string[], until: number | null, top?: boolean): Promise<void>
     /**

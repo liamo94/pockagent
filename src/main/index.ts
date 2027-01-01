@@ -740,7 +740,7 @@ async function start(): Promise<void> {
   // has nothing to free.
   let carryOns: CarryOnWatch | null = null
   let snoozes: Snoozes | null = null
-  // The chats a tool was waiting in at the last status change: only a new wait brings a snoozed one back.
+  // Chats a tool was waiting in at the last status change: only a new wait unsnoozes one.
   let neededYou = new Set<string>()
   /** Ready waits about to go as their chat frees (`CARRY_ON_FREE_MS`): cleared at quit. */
   const freeTimers = new Set<ReturnType<typeof setTimeout>>()

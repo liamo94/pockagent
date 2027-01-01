@@ -18,7 +18,7 @@ export const DEFAULT_SNOOZE_TIMES: SnoozeTime[] = [
   { name: 'Later today', when: 'in 3 hours' },
   { name: 'This evening', when: 'today 18:00' },
   { name: 'Tomorrow morning', when: 'tomorrow 9:00' },
-  { name: 'This weekend', when: 'saturday 9:00' },
+  { name: 'This weekend', when: 'this weekend' },
   { name: 'Next week', when: 'monday 9:00' },
 ]
 
@@ -90,6 +90,10 @@ function month(word: string): number | null {
   return full.startsWith(word) || word === 'sept' ? at : null
 }
 
+/** `table[word]`, but only its own words: "constructor" isn't a unit or a time of day. */
+const own = <T>(table: Record<string, T>, word: string): T | undefined =>
+  Object.hasOwn(table, word) ? table[word] : undefined
+
 /** Words for a time of day: "morning" is 9:00. */
 const TIMES_OF_DAY: Record<string, [number, number]> = {
   morning: [MORNING, 0],
@@ -104,7 +108,7 @@ const TIMES_OF_DAY: Record<string, [number, number]> = {
 
 /** "9", "9am", "9:30", "21.15", "9.30 pm", "noon" → [hours, minutes], or null. */
 function timeOfDay(text: string): [number, number] | null {
-  const word = TIMES_OF_DAY[text]
+  const word = own(TIMES_OF_DAY, text)
   if (word) return word
   const m = /^(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|a|p)?$/.exec(text)
   if (!m) return null
@@ -194,37 +198,38 @@ export function snoozeAt(words: string, now: number): number | null {
     .trim()
     .replace(/^(until|till|til|for)\s+/, '')
   if (!text) return null
-  // At least a minute ahead, so it isn't gone before you pick it, and not past what a date can hold.
-  const future = (time: number | null): number | null =>
-    time !== null && time >= now + MINUTE && time <= now + MAX_AHEAD ? time : null
+  // Every answer goes through here: a minute ahead at least, so it isn't gone before you pick it,
+  // and not past what a date can hold.
+  const future = (time: number | null): number | null => (time !== null && snoozeable(time, now) ? time : null)
 
   const rel = /^(?:in\s+)?(an?|\d+(?:\.\d+)?)\s*([a-z]+)$/.exec(text)
-  if (rel && UNITS[rel[2]!] && (text.startsWith('in ') || /^\d/.test(text))) {
+  const unit = rel ? own(UNITS, rel[2]!) : undefined
+  if (rel && unit && (text.startsWith('in ') || /^\d/.test(text))) {
     const n = rel[1]!.startsWith('a') ? 1 : Number(rel[1])
-    return future(now + Math.round(n * UNITS[rel[2]!]!))
+    return future(now + Math.round(n * unit))
   }
 
   const today = startOfDay(now)
   switch (text) {
     case 'later':
     case 'later today':
-      return now + 3 * HOUR
+      return future(now + 3 * HOUR)
     case 'this evening':
       return future(at(today, TIMES_OF_DAY.evening!))
     case 'this weekend':
     case 'weekend':
-      return snoozeAt('saturday', now)
+      return future(weekend(today, now))
     case 'next week':
       return snoozeAt('monday', now)
     case 'tomorrow morning':
-      return at(addDays(today, 1), [MORNING, 0])
+      return future(at(addDays(today, 1), [MORNING, 0]))
   }
 
-  // A time alone: today's, or tomorrow's once it's gone.
+  // A time alone: today's, or tomorrow's once it's gone (or within the minute).
   const time = timeOfDay(text.replace(/^at\s+/, ''))
   if (time) {
     const todays = at(today, time)
-    return todays > now ? todays : at(addDays(today, 1), time)
+    return future(todays >= now + MINUTE ? todays : at(addDays(today, 1), time))
   }
 
   // A day, then maybe a time ("tomorrow 9am", "fri at 14:30", "2 jan 18:00", "tomorrow evening").
@@ -243,7 +248,27 @@ export function snoozeAt(words: string, now: number): number | null {
   return null
 }
 
-/** The times to offer now: each that can be read and hasn't gone, and not two at the same moment. */
+/**
+ * A time a chat can be snoozed until: a real moment after `now`, at most ten years on. The parser
+ * asks for a minute ahead besides; main, which gets times picked a moment after they were worked
+ * out, only that it's still ahead.
+ */
+export const snoozeable = (time: number, now: number, ahead = MINUTE): boolean =>
+  Number.isFinite(time) && time >= now + ahead && time <= now + MAX_AHEAD
+
+/**
+ * "This weekend" at 9:00: Saturday's during the week; on a Saturday, today's if it's still ahead,
+ * else Sunday's; on a Sunday, today's, or none once it's gone.
+ */
+function weekend(today: Date, now: number): number | null {
+  const day = today.getDay()
+  const nine = (d: Date): number => at(d, [MORNING, 0])
+  if (day === 6) return nine(today) >= now + MINUTE ? nine(today) : nine(addDays(today, 1))
+  if (day === 0) return nine(today) >= now + MINUTE ? nine(today) : null
+  return nine(addDays(today, 6 - day))
+}
+
+/** The times to offer now: each that can be read and hasn't gone, and not two at one moment. */
 export function snoozeChoices(times: SnoozeTime[], now: number): (SnoozeTime & { at: number })[] {
   const seen = new Set<number>()
   return times.flatMap((time) => {

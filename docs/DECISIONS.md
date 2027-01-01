@@ -5177,8 +5177,12 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
     same words Pick a time… reads, so Settings needs no pickers and a time like "This evening"
     is left out once it's gone for the day. Two at the same moment (tomorrow morning and this
     weekend, on a Friday) show once.
-  - **A time must be at least a minute ahead** and at most ten years, in the parser and again in
-    main; the window says so before the chat leaves the list, and toasts only once it's snoozed.
+  - **A time must be at least a minute ahead** and at most ten years in the parser (`snoozeable`),
+    so a choice isn't gone before you pick it. Main checks it's a real time still ahead, within ten
+    years: a choice picked a moment after the menu worked it out is fine. The window says a gone
+    time before the chat leaves the list, and toasts only once it's snoozed.
+  - **"This weekend"** is Saturday at 9:00 during the week; on a Saturday, today at 9:00 if that's
+    ahead, else Sunday's; on a Sunday, today's, or not offered once it's gone. Never next weekend.
   - **A temporary chat can't be snoozed:** it's in no list, and gone once you leave it. Snoozing a
     done chat takes it out of Done; marking a snoozed chat done ends the snooze.
   - **The notification** shows unless you're in pockagent (the window showing with the keyboard),

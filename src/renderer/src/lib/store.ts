@@ -333,7 +333,7 @@ interface State {
   restoring: BackupChoice[] | null
   /** Chats picked in the sidebar with ⌘-click, ⇧-click or ⌘A (11.8), to act on together. */
   chatSelection: ChatSelection
-  /** The chats ⌘K's Snooze page acts on, when a row or a selection opened it; else the chat on screen. */
+  /** The chats ⌘K's Snooze acts on, if a row or a selection opened it; else the chat on screen. */
   snoozing: string[] | null
   /** What you've typed and attached but not sent, per chat. '' is the new chat. */
   drafts: Record<string, Draft>
@@ -657,7 +657,7 @@ interface Actions {
    * the top, with one Undo.
    */
   snoozeChats(chats: Chat[], until: number | null): void
-  /** Opens ⌘K's Snooze for these chats: a row's or a selection's, rather than the chat on screen. */
+  /** Opens ⌘K's Snooze for these chats, a row's or a selection's, not the chat on screen. */
   snoozeWith(chats: Chat[]): void
   /**
    * Bookmarks several chats, after the bookmarked ones in the order given, or takes their bookmarks
@@ -2038,15 +2038,16 @@ export const useStore = create<StoreState>()((set, get) => {
         return
       }
       const what = changing.length === 1 ? `“${changing[0]!.title}”` : countOf(changing.length, 'chat')
-      // Undo puts each back as it was: done, snoozed till another time, or in the list where it was.
+      // Undo puts each back: done, snoozed till its old time, or where it was in the list.
       const undo = (): void => {
         const done = changing.filter((c) => c.archivedAt).map((c) => c.id)
         if (done.length > 0) reportErrors(api.chats.setArchived(done, true))
         for (const c of changing) {
           if (c.archivedAt) continue
-          if (c.snoozedUntil !== null && c.snoozedUntil > Date.now())
-            reportErrors(api.chats.snooze([c.id], c.snoozedUntil))
-          else if (c.snoozedUntil === null) reportErrors(api.chats.snooze([c.id], null, false))
+          if (c.snoozedUntil === null) reportErrors(api.chats.snooze([c.id], null, false))
+          else if (c.snoozedUntil > Date.now()) reportErrors(api.chats.snooze([c.id], c.snoozedUntil))
+          // Its old time passed meanwhile: it comes back, as that snooze would have brought it.
+          else reportErrors(api.chats.snooze([c.id], null))
         }
       }
       // Said once it's done, so a refusal isn't followed by "Snoozed".

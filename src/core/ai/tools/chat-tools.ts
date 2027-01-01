@@ -403,8 +403,9 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     name: FIND_CHATS_TOOL,
     description:
       'Finds the user’s other chats by words in their titles or messages, or lists the most recent with an ' +
-      'empty query. Returns each chat’s ID, title, when it was last used, whether it’s done, and the matching ' +
-      'text. Use it when the user mentions another chat, then read_chat to read one.',
+      'empty query. Returns each chat’s ID, title, when it was last used, whether it’s done, the matching ' +
+      'text, and for a chat the user snoozed (put away until a set time) `snoozedUntil`, when it comes back. ' +
+      'Use it when the user mentions another chat, then read_chat to read one.',
     forPeople: { title: 'Find chats', about: 'Searches your chats' },
     inputSchema: z.object({ query: z.string().describe('Words to look for; empty for the latest chats.') }),
     needsApproval: false,
@@ -413,15 +414,22 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
     describe: (input: { query: string }) => describeChatTool(FIND_CHATS_TOOL, input)!,
     execute: async ({ query }: { query: string }) => {
       const words = query.trim()
+      const chats = await deps.listChats()
+      // When a snoozed chat comes back, to the minute (UTC), as a search's results don't say.
+      const snoozed = new Map(
+        chats.flatMap((c) => (c.snoozedUntil ? [[c.id, new Date(c.snoozedUntil).toISOString().slice(0, 16)]] : [])),
+      )
+      const until = (id: string) => (snoozed.has(id) ? { snoozedUntil: snoozed.get(id)! } : {})
       const found = words
         ? (await deps.search(words)).map((r) => ({
             id: r.chatId,
             title: r.title,
             lastUsed: when(r.lastActiveAt),
             done: r.archived,
+            ...until(r.chatId),
             ...(r.snippet && { match: r.snippet.replace(/\[\[|\]\]/g, '') }),
           }))
-        : (await deps.listChats())
+        : chats
             .filter((c) => !c.archivedAt)
             .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
             .map((c) => ({
@@ -429,7 +437,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
               title: c.title,
               lastUsed: when(c.lastActiveAt),
               done: false,
-              ...(c.snoozedUntil ? { snoozedUntil: when(c.snoozedUntil) } : {}),
+              ...until(c.id),
             }))
       const others = found.filter((c) => c.id !== chat.id).slice(0, FOUND)
       return others.length > 0 ? others : 'No chats found.'

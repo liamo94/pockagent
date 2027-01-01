@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DEFAULT_SNOOZE_TIMES, snoozeAt, snoozeChoices, snoozeLabel, snoozeShort } from './snooze'
+import { DEFAULT_SNOOZE_TIMES, snoozeAt, snoozeChoices, snoozeLabel, snoozeShort, snoozeable } from './snooze'
 
 // Friday 1 January 2027, 10:00 where the tests run: every date here is local, so the time zone
 // doesn't matter.
@@ -60,6 +60,24 @@ describe('snoozeAt', () => {
     expect(snoozeAt('until tomorrow morning', now)).toBe(local(0, 2, 9))
   })
 
+  it('reads this weekend as this one, never next weekend', () => {
+    // Saturday 2 January: today at 9:00 until it's gone, then Sunday's.
+    expect(snoozeAt('this weekend', local(0, 2, 8))).toBe(local(0, 2, 9))
+    expect(snoozeAt('this weekend', local(0, 2, 10))).toBe(local(0, 3, 9))
+    // Sunday 3 January: today's, or nothing once it's gone.
+    expect(snoozeAt('weekend', local(0, 3, 8))).toBe(local(0, 3, 9))
+    expect(snoozeAt('this weekend', local(0, 3, 10))).toBeNull()
+  })
+
+  it('reads a time alone under a minute away as tomorrow’s', () => {
+    expect(snoozeAt('10:01', now + 30_000)).toBe(local(0, 2, 10, 1))
+  })
+
+  it('doesn’t take words that are only an object’s own names', () => {
+    for (const words of ['constructor', '__proto__', 'toString', 'tomorrow constructor', 'in 3 constructor'])
+      expect(snoozeAt(words, now)).toBeNull()
+  })
+
   it('gives null for what it can’t read, or what’s gone', () => {
     for (const words of ['', 'whenever', 'in 3 bananas', '25:00', '13pm', '31 feb', 'tomorrow at lunchtime', 'jan'])
       expect(snoozeAt(words, now)).toBeNull()
@@ -68,6 +86,18 @@ describe('snoozeAt', () => {
     expect(snoozeAt('in 0.0001 minutes', now)).toBeNull()
     expect(snoozeAt('in 999999999 days', now)).toBeNull()
     expect(snoozeAt('2026-06-01', now)).toBeNull()
+  })
+})
+
+describe('snoozeable', () => {
+  it('takes a real time ahead, within ten years', () => {
+    expect(snoozeable(now + 60_000, now)).toBe(true)
+    expect(snoozeable(now + 30_000, now)).toBe(false)
+    // Main's check: any time still ahead, not a minute.
+    expect(snoozeable(now + 1, now, 0)).toBe(true)
+    expect(snoozeable(now - 1, now, 0)).toBe(false)
+    for (const time of [Number.NaN, Number.POSITIVE_INFINITY, 1e20, now + 11 * 365 * 86_400_000])
+      expect(snoozeable(time, now, 0)).toBe(false)
   })
 })
 

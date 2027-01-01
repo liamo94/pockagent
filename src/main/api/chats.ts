@@ -13,6 +13,7 @@ import { noteAsks } from '@shared/link-project'
 import { readFilter } from '@shared/chat-filter'
 import { readChatPart } from '@shared/markdown'
 import { tagName } from '@shared/tags'
+import { snoozeable } from '@shared/snooze'
 import { keepChatsFor } from '@shared/settings'
 import { harnessModel } from '@shared/needs-harness'
 import { projectOf } from '@shared/projects'
@@ -349,9 +350,10 @@ export const chatsApi = ({
     tidy.soon()
   },
   snooze: async (chatIds, until, top = true) => {
-    if (until !== null && !(until > Date.now())) throw new Error('Pick a time that hasn’t gone yet.')
+    if (until !== null && !snoozeable(until, Date.now(), 0)) throw new Error('Pick a time that hasn’t gone yet.')
     await store.setSnoozed(chatIds, until, top)
-    await snoozes.check()
+    // Not waited for: a look already running that fails isn't this snooze failing.
+    void snoozes.check().catch(() => {})
   },
   pin: (chatId) => store.setPinned(chatId, true),
   unpin: (chatId) => store.setPinned(chatId, false),
