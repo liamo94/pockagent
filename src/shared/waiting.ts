@@ -19,9 +19,9 @@ export interface ChatWait {
   since: number
   /** It waits on you (a failed check, a review, conflicts): shown as Needs you, not as Waiting. */
   needsYou: boolean
-  /** The merges it waits on, which Stop waiting cancels. */
+  /** The merges it shows, which Stop waiting cancels: none when it shows the model's own wait. */
   merges: string[]
-  /** The model's own wait, if it asked for one, which Stop waiting cancels too. */
+  /** The model's own wait, when that's what it shows, which Stop waiting cancels instead. */
   carryOn?: string
 }
 
@@ -49,33 +49,44 @@ export interface CarryOn {
 
 /**
  * What the chat waits on, or null. The merges asked for in it, not the layers of a chain asked
- * along with one (they're cancelled with it). Several say their numbers: "Waiting on #3 and #4".
+ * along with one (they're cancelled with it), though a layer that needs you is shown in the
+ * top's place, and one left waiting after its top ended counts as asked. Several say their
+ * numbers: "Waiting on #3 and #4".
  */
 export function chatWait(chatId: string, merges: MergeRequest[], carryOns: CarryOn[] = []): ChatWait | null {
-  const mine = merges.filter((r) => r.chatId === chatId && mergeActive(r) && !r.addedFor)
+  const active = merges.filter((r) => r.chatId === chatId && mergeActive(r))
+  const ids = new Set(active.map((r) => r.id))
+  const asked = active.filter((r) => !r.addedFor || !ids.has(r.addedFor))
+  // Each by what holds it up: a layer below it that needs you, else itself.
+  const shown = asked.map((r) => active.find((layer) => layer.addedFor === r.id && layer.you) ?? r)
+  const you = shown.filter((r) => r.you)
   const carryOn = carryOns.find((w) => w.chatId === chatId)
-  // The model's own wait says what the chat does next, unless a merge waits on you.
-  if (carryOn && !mine.some((r) => r.you))
+  // The model's own wait says what the chat does next, unless a merge waits on you. Stop waiting
+  // stops what the row shows: the model's wait, or else the merges.
+  if (carryOn && !you.length)
     return {
       label: carryOnLabel(carryOn),
       detail: carryOn.said,
       since: carryOn.askedAt,
       needsYou: false,
-      merges: mine.map((r) => r.id),
+      merges: [],
       carryOn: carryOn.id,
     }
-  const also = carryOn ? { carryOn: carryOn.id } : {}
-  if (!mine.length) return null
-  const you = mine.filter((r) => r.you)
-  const shown = you[0] ?? mine[0]!
-  const since = Math.min(...mine.map((r) => r.askedAt))
-  const ids = mine.map((r) => r.id)
-  if (mine.length > 1) {
-    const prs = namesList(mine.map(mergedPrs))
-    const label = you.length ? `${prs} need you` : `Waiting on ${prs}`
-    return { label, detail: shown.said, since, needsYou: !!you.length, merges: ids, ...also }
+  if (!asked.length) return null
+  const first = you[0] ?? shown[0]!
+  const label =
+    shown.length === 1 || you.length === 1
+      ? mergeWaitLabel(first, merges)
+      : you.length
+        ? `${namesList(you.map(mergedPrs))} need you`
+        : `Waiting on ${namesList(shown.map(mergedPrs))}`
+  return {
+    label,
+    detail: first.said,
+    since: Math.min(...asked.map((r) => r.askedAt)),
+    needsYou: !!you.length,
+    merges: asked.map((r) => r.id),
   }
-  return { label: mergeWaitLabel(shown), detail: shown.said, since, needsYou: !!shown.you, merges: ids, ...also }
 }
 
 /** "Waiting on #642’s checks", "Carries on at 14:32". */
@@ -86,12 +97,15 @@ function carryOnLabel(carryOn: CarryOn): string {
 }
 
 /** One merge's few words. */
-function mergeWaitLabel(request: MergeRequest): string {
+function mergeWaitLabel(request: MergeRequest, merges: MergeRequest[]): string {
   const prs = mergedPrs(request)
   // Amber says it's yours: the words say what, short enough for a row beside its title.
   if (request.you) return request.failed?.length ? `${prs}’s ${checkWord(request.failed)} failed` : `${prs} needs you`
   if (request.status === 'merging') return `Merging ${prs}…`
   if (request.status === 'queued') return `${prs} is in ${request.base}’s merge queue`
+  // A chain's next one up waits for the one below while that's still to merge.
+  const below = request.after && merges.some((r) => mergeActive(r) && r.repo === request.repo && r.pr === request.after)
+  if (below) return `Waiting for #${request.after} to merge first`
   if (request.place) return `Waiting for #${request.place.after} to merge first`
   return `Waiting on ${prs}’s checks`
 }

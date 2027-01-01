@@ -592,7 +592,7 @@ export class MergeWatch {
           turn = await this.step(request, ahead)
         } catch (error) {
           // One request's failure is its own: the rest are still asked.
-          this.update(request.id, { said: `Couldn’t ask GitHub: ${(error as Error).message}` })
+          this.update(request.id, { said: `Couldn’t ask GitHub: ${(error as Error).message}`, you: request.you })
         }
         // The branch just moved: the rest are judged against it from the next pass.
         if (turn === 'moved') break
@@ -835,7 +835,7 @@ export class MergeWatch {
 
   /** It stops updating the branch itself, saying `why`, till the chat's own next commit. */
   private stopUpdating(request: MergeRequest, checks: string[], why: string): Turn {
-    this.update(request.id, { checks, said: why, updateStopped: why, place: undefined })
+    this.update(request.id, { checks, said: why, updateStopped: why, you: true, place: undefined })
     return 'free'
   }
 
@@ -903,7 +903,7 @@ export class MergeWatch {
     if (!merged.ok) {
       // Next minute it looks again: a push since shows as a new head, a rule as a new reason.
       // Meanwhile the ones behind it go by: GitHub refusing may well need a person.
-      this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge it: ${merged.message}` })
+      this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge it: ${merged.message}`, you: true })
       return 'free'
     }
     if (merged.value === 'queued') {
@@ -991,7 +991,7 @@ export class MergeWatch {
     const started = await gh.mergeStack(request.folder, request.repo, request.pr, request.head, method)
     if (!started.ok) {
       // As for one pull request: GitHub refusing may well need a person, so the rest go by.
-      this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge them: ${started.message}` })
+      this.update(request.id, { status: 'waiting', said: `GitHub didn’t merge them: ${started.message}`, you: true })
       return 'free'
     }
     this.stackSaid(request, started.value)
@@ -1058,6 +1058,7 @@ export class MergeWatch {
           jobAt: undefined,
           jobLostSince: undefined,
           said: `GitHub didn’t merge them: ${answer.message}`,
+          you: true,
         })
         return 'free'
       case 'running': {
@@ -1083,8 +1084,9 @@ export class MergeWatch {
     const gh = this.deps.gh
     const below = await gh.view(request.folder, request.repo, after)
     if (!below.ok) return this.cantAsk(request, below)
-    const wait = (said: string): Turn => {
-      this.update(request.id, { said, place: undefined })
+    // `you` when it waits on a person (a restack by hand), not on GitHub or the one below.
+    const wait = (said: string, you?: true): Turn => {
+      this.update(request.id, { said, you, place: undefined })
       return 'free'
     }
     if (below.value.state === 'OPEN') return wait(`Waiting for #${after}, below it, to merge first.`)
@@ -1103,17 +1105,17 @@ export class MergeWatch {
       const from = await gh.restackFrom(request.folder, request.repo, after, view.head, base)
       if (!from.ok) return this.cantAsk(request, from)
       const old = `#${after} was squashed or rebased into ${base}, so this branch still has its old commits`
-      if ('refused' in from.value) return wait(`${old}, and pockagent can’t restack it: ${from.value.refused}`)
+      if ('refused' in from.value) return wait(`${old}, and pockagent can’t restack it: ${from.value.refused}`, true)
       if ('past' in from.value) {
         const byHand = `${old}. Restack it (Restack onto ${base}, in its pull request chip) and it merges once its checks pass.`
-        if (!request.restacks) return wait(byHand)
-        if (request.updateStopped) return wait(request.updateStopped)
+        if (!request.restacks) return wait(byHand, true)
+        if (request.updateStopped) return wait(request.updateStopped, true)
         if (view.head !== request.head) {
           // The chat's own commits since it was asked, pushed while the one below waited: those
           // are what it merges now, as `judge` would take them (group B review); anyone else's, a
           // person restacks.
           const own = await gh.pushedFrom(request.folder, view.branch, view.head)
-          if (own !== 'pushed') return wait(byHand)
+          if (own !== 'pushed') return wait(byHand, true)
           this.update(request.id, { head: view.head, headAt: this.now() })
           request = { ...request, head: view.head }
         }

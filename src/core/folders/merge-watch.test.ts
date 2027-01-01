@@ -305,6 +305,7 @@ describe('MergeWatch', () => {
     expect(list()[0]).toMatchObject({
       status: 'waiting',
       said: 'GitHub didn’t merge it: gh: Pull Request is not mergeable (HTTP 405)',
+      you: true,
     })
   })
 
@@ -705,7 +706,11 @@ describe('MergeWatch, group B review', () => {
     await watch.run()
     await watch.run()
     expect(merged.mock.calls.map((call) => call[2])).toEqual([8])
-    expect(list()[0]).toMatchObject({ status: 'waiting', said: expect.stringMatching(/^GitHub didn’t merge them/) })
+    expect(list()[0]).toMatchObject({
+      status: 'waiting',
+      said: expect.stringMatching(/^GitHub didn’t merge them/),
+      you: true,
+    })
   })
 
   it('lets go of a stack’s merge GitHub can’t say anything about, so it can be cancelled', async () => {
@@ -961,6 +966,7 @@ describe('MergeWatch updating a branch that fell behind (15.8b)', () => {
     await refused.watch.run()
     expect(refused.update).toHaveBeenCalledTimes(1)
     expect(refused.list()[0]!.updateStopped).toMatch(/couldn’t update it: feature has changes not committed/)
+    expect(refused.list()[0]!.you).toBe(true)
   })
 
   it(`gives up updating after ${MAX_UPDATES} tries`, async () => {
@@ -1326,11 +1332,13 @@ describe('MergeWatch restacking a chain’s top (15.10a)', () => {
     expect(list()[1]!.said).toBe(
       '#3 was squashed or rebased into main, so this branch still has its old commits. Restack it (Restack onto main, in its pull request chip) and it merges once its checks pass.',
     )
+    expect(list()[1]!.you).toBe(true)
     state.restack = {
       refused: '#3 merged into release, not main, so leaving its commits out would leave release’s out too.',
     }
     await watch.run()
     expect(list()[1]!.said).toMatch(/and pockagent can’t restack it: #3 merged into release/)
+    expect(list()[1]!.you).toBe(true)
     expect(update).not.toHaveBeenCalled()
   })
 
