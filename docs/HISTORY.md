@@ -2255,7 +2255,9 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   so the cache is only lost when what pockagent appends changes. A fresh review found what the
   record had been holding: a session started with a `/command` had the chat before it in its
   system prompt, and nowhere else. That part is now kept with the session (`preface`) and sent
-  again on each run that carries it on. #649
+  again on each run that carries it on. The undo note, which the record had repeated on every
+  reply of a new session, now goes once, in the first message where a command doesn't need its
+  start. #649
 
 ## Snooze (1 January 2027)
 

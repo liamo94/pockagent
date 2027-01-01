@@ -681,6 +681,11 @@ sidebar, the stream watchdog); these were measured and left, as small or not abo
   `document.hidden` (the mascot's blink, Move old chats to Done, the git poll) never see it
   hidden. The cost measured tiny (Chromium's GPU process wakes 74 times a second either way), so
   this is for correctness more than battery.
+- **A Claude Code session's preface kept out of the window** (from #649's review). A session that
+  a `/command` started partway through a chat keeps that chat as text (`HarnessSession.preface`),
+  and every `Chat` goes to the UI with its `harnessSession`, which nothing there reads, so the copy
+  rides along on each chat-list load. Rare (a `/command` after switching to Claude Code). Leave
+  `harnessSession` out of what main sends the UI, or keep the preface in a table of its own.
 - **One read of the chat per reply.** A reply in a 400-message chat lists its messages six times
   and reads its message four more, about 120 ms of synchronous SQLite per reply. Read once and
   pass it along.

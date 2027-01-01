@@ -211,7 +211,8 @@ const noTurns = (said: string): string => said.replace(/<(\/?)(user|assistant)>/
  * `preface` is what a session starts with in its system prompt beyond the chat's instructions: the
  * chat before a `/command`, or the note on the transcript. Claude Code is sent the system prompt
  * fresh each run (`snapshot: false`, cli.ts), so it's kept with the session and goes again, after
- * the instructions, on every run that carries it on (`kept`).
+ * the instructions, on every run that carries it on (`kept`). The undo note is for one run, so it
+ * goes in the message where it can, and isn't kept.
  */
 export function toWorkInput(
   prompt: LanguageModelV4Prompt,
@@ -223,8 +224,8 @@ export function toWorkInput(
   const join = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join('\n\n')
   const system = resuming ? join(instructions, kept) : instructions
   /** Starting a session with more than the instructions: that part is kept with it. */
-  const starting = (preface: string, content: ClaudeContent) => ({
-    system: join(system, preface),
+  const starting = (preface: string, content: ClaudeContent, once?: string) => ({
+    system: join(system, preface, once),
     content,
     preface,
   })
@@ -241,16 +242,15 @@ export function toWorkInput(
     const chat = earlier.length
       ? `${EARLIER_NOTE}\n\n${earlier.map((b) => (b.type === 'text' ? b.text : '[an attachment]')).join('\n')}`
       : ''
-    const preface = join(chat, note)
-    return resuming || !preface
+    return resuming || !chat
       ? { system: join(system, note), content: joinText(blocks) }
-      : starting(preface, joinText(blocks))
+      : starting(chat, joinText(blocks), note)
   }
   if ((resuming || turns.length === 1) && last?.role === 'user') {
     return { system, content: joinText([...(note ? [text(note)] : []), ...blocks]) }
   }
   // A new session reads the chat, with its replies saying what it changed: the note goes above it.
-  return starting(join(TRANSCRIPT_NOTE, note), toClaudeInput(prompt).content)
+  return starting(TRANSCRIPT_NOTE, [...(note ? [text(note)] : []), ...toClaudeInput(prompt).content])
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })

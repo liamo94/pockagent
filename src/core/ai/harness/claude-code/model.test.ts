@@ -642,8 +642,10 @@ describe('Claude Code working in a folder (9.12)', () => {
       { role: 'user' as const, content: [{ type: 'text' as const, text: 'Second' }] },
     ]
     const fresh = toWorkInput(prompt, false, '(You were undone.)')
-    expect(fresh.system).toMatch(/^SYS\n\n[\s\S]*\(You were undone\.\)$/)
-    expect((fresh.content[0] as { text: string }).text).toContain('<user>\nFirst')
+    // Above the chat, in the message: it's for this run, not the rest of the session.
+    expect(fresh.content[0]).toEqual({ type: 'text', text: '(You were undone.)' })
+    expect((fresh.content[1] as { text: string }).text).toContain('<user>\nFirst')
+    expect(fresh.system).not.toContain('undone')
     const carried = toWorkInput(prompt, true, '(You were undone.)')
     expect(carried.content).toEqual([{ type: 'text', text: '(You were undone.)\nSecond' }])
   })
@@ -796,10 +798,11 @@ describe('Claude Code’s own / commands', () => {
       { role: 'user' as const, content: [{ type: 'text' as const, text: '/code-review src' }] },
     ]
     const started = toWorkInput(prompt, false, '(You were undone.)')
-    // What the session starts with beyond the chat's instructions, to be kept with it.
-    expect(started.system).toBe(`SYS\n\n${started.preface}`)
+    // What the session starts with beyond the chat's instructions, to be kept with it; the undo
+    // note only for this run.
+    expect(started.system).toBe(`SYS\n\n${started.preface}\n\n(You were undone.)`)
     expect(started.preface).toContain('<user>\nAdd a date parser\n</user>')
-    expect(started.preface).toMatch(/\(You were undone\.\)$/)
+    expect(started.preface).not.toContain('undone')
     // The next reply carries the session on, with the chat's instructions as they are now: the
     // chat before the command is only in the session's system prompt, so it goes again.
     const next = [
@@ -826,7 +829,8 @@ describe('Claude Code’s own / commands', () => {
     ]
     const started = toWorkInput(prompt, false, '(You were undone.)')
     expect(started.system).toBe(`SYS\n\n${started.preface}`)
-    expect(started.preface).toMatch(/^The conversation so far[\s\S]*\(You were undone\.\)$/)
+    expect(started.preface).toMatch(/^The conversation so far/)
+    expect(started.preface).not.toContain('undone')
     expect(toWorkInput(prompt, true, undefined, started.preface).system).toBe(`SYS\n\n${started.preface}`)
     // A session started on a first message has nothing to keep.
     const first = toWorkInput(prompt.slice(0, 2), false)
