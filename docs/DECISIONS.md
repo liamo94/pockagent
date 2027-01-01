@@ -3737,13 +3737,18 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             from the merges each time (`chatWait`), one copy of what's waited on, read by the row,
             ⌘K and the tray. The row's dot is the status's when there is one (an unread reply's
             green wins), the hourglass otherwise; the second line says the wait unread or not.
-          - **What waits on you** is saved on the request (`you`), set by `judge` with the verdict
-            and by the method to pick, and cleared by any new sentence that doesn't set it, so it
-            never outlasts what caused it. A pass that couldn't ask GitHub keeps it.
+          - **What waits on you** is saved on the request (`you`), set by `judge` with the verdict,
+            and by the method to pick, a restack left to a person, GitHub refusing the merge and an
+            update that stopped. Any new sentence that doesn't set it clears it, so it never
+            outlasts what caused it. A pass that couldn't ask GitHub keeps it.
           - **It costs nothing:** it isn't busy, so Quit, Restart to Update, sending and Compact
             don't wait on it, and the menu bar icon stays as it was (it says what runs or wants you
-            now). Several merges in one chat say their numbers ("Waiting on #606 and #607"); the
-            layers of a chain asked along with one aren't counted again.
+            now). Several merges in one chat say their numbers ("Waiting on #606 and #607"), and
+            only the ones that need you when some do. The layers of a chain asked along with one
+            aren't counted again, but one that needs you is shown in its top's place ("#605’s
+            Changelog failed"), the top says "Waiting for #605 to merge first" while the one below
+            is still to merge, and a layer left waiting when its top ended on its own counts as
+            asked.
           - **Stop waiting**, on the row's menu and in ⌘K, cancels what it waits on, as the card's
             Cancel does. When a merge ends, nothing new happens (Liam): the transcript's line and
             the notification, as before, and no new turn. A wait the model asks for (Carry on when

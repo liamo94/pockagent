@@ -62,10 +62,34 @@ describe('chatWait', () => {
       merges: ['m1', 'm2'],
     })
     const stuck = [merge(), merge({ id: 'm2', pr: 607, you: true, said: 'A review asked for changes.' })]
+    // Only the one that needs you is named.
     expect(chatWait('c1', stuck)).toMatchObject({
-      label: '#606 and #607 need you',
+      label: '#607 needs you',
       detail: 'A review asked for changes.',
       needsYou: true,
+    })
+    const both = [merge({ you: true }), merge({ id: 'm2', pr: 607, you: true }), merge({ id: 'm3', pr: 608 })]
+    expect(chatWait('c1', both)?.label).toBe('#606 and #607 need you')
+  })
+
+  it('shows a chain by what holds it up', () => {
+    const top = merge({ after: 605 })
+    const layer = merge({ id: 'm3', pr: 605, addedFor: 'm1' })
+    expect(chatWait('c1', [top, layer])).toMatchObject({ label: 'Waiting for #605 to merge first', merges: ['m1'] })
+    // The one below failed: the chain needs you, though the top itself waits.
+    const failed = { ...layer, you: true as const, failed: ['Changelog'], said: 'Changelog failed.' }
+    expect(chatWait('c1', [top, failed])).toMatchObject({
+      label: '#605’s Changelog failed',
+      detail: 'Changelog failed.',
+      needsYou: true,
+      merges: ['m1'],
+    })
+    // The one below merged: the top waits on its own checks.
+    expect(chatWait('c1', [top, { ...layer, status: 'merged' }])?.label).toBe('Waiting on #606’s checks')
+    // The top ended on its own (closed), leaving the one below waiting: that one's the wait now.
+    expect(chatWait('c1', [{ ...top, status: 'cancelled' }, layer])).toMatchObject({
+      label: 'Waiting on #605’s checks',
+      merges: ['m3'],
     })
   })
 })
