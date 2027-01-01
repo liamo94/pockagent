@@ -207,13 +207,27 @@ const noTurns = (said: string): string => said.replace(/<(\/?)(user|assistant)>/
  * What Claude Code is sent when it works in a folder (9.12). Carrying on its session, it already
  * has the chat, so only your new message goes. Starting one, a chat with turns before goes as the
  * transcript above, and a first message as itself. `note` says what you undid since (9.16).
+ *
+ * `preface` is what a session starts with in its system prompt beyond the chat's instructions: the
+ * chat before a `/command`, or the note on the transcript. Claude Code is sent the system prompt
+ * fresh each run (`snapshot: false`, cli.ts), so it's kept with the session and goes again, after
+ * the instructions, on every run that carries it on (`kept`).
  */
 export function toWorkInput(
   prompt: LanguageModelV4Prompt,
   resuming: boolean,
   note?: string,
-): { system: string; content: ClaudeContent } {
-  const system = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n\n')
+  kept?: string,
+): { system: string; content: ClaudeContent; preface?: string } {
+  const instructions = prompt.flatMap((m) => (m.role === 'system' ? [m.content] : [])).join('\n\n')
+  const join = (...parts: (string | undefined)[]): string => parts.filter(Boolean).join('\n\n')
+  const system = resuming ? join(instructions, kept) : instructions
+  /** Starting a session with more than the instructions: that part is kept with it. */
+  const starting = (preface: string, content: ClaudeContent) => ({
+    system: join(system, preface),
+    content,
+    preface,
+  })
   const turns = prompt.filter((m) => m.role === 'user' || m.role === 'assistant')
   const last = turns.at(-1)
   const blocks = last?.role === 'user' ? toBlocks(last.content) : []
@@ -227,14 +241,16 @@ export function toWorkInput(
     const chat = earlier.length
       ? `${EARLIER_NOTE}\n\n${earlier.map((b) => (b.type === 'text' ? b.text : '[an attachment]')).join('\n')}`
       : ''
-    return { system: [system, chat, note].filter(Boolean).join('\n\n'), content: joinText(blocks) }
+    const preface = join(chat, note)
+    return resuming || !preface
+      ? { system: join(system, note), content: joinText(blocks) }
+      : starting(preface, joinText(blocks))
   }
   if ((resuming || turns.length === 1) && last?.role === 'user') {
     return { system, content: joinText([...(note ? [text(note)] : []), ...blocks]) }
   }
   // A new session reads the chat, with its replies saying what it changed: the note goes above it.
-  const transcript = toClaudeInput(prompt)
-  return note ? { ...transcript, system: `${transcript.system}\n\n${note}` } : transcript
+  return starting(join(TRANSCRIPT_NOTE, note), toClaudeInput(prompt).content)
 }
 
 const text = (value: string): Block => ({ type: 'text', text: value })
@@ -595,8 +611,8 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
   /** Runs Claude Code once. `wantsThinking` asks for a summary of its thinking, unless it's off. */
   private async run(options: LanguageModelV4CallOptions, wantsThinking: boolean) {
     const work = this.work
-    const { system, content } = work
-      ? toWorkInput(options.prompt, !!work.sessionId, work.note)
+    const { system, content, preface }: ReturnType<typeof toWorkInput> = work
+      ? toWorkInput(options.prompt, !!work.sessionId, work.note, work.preface)
       : toClaudeInput(options.prompt)
     const asked = effortFor(options.reasoning)
     const thinkingOff = options.reasoning === 'none'
@@ -620,7 +636,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
       work
         ? {
             folder: work.folder,
-            onSession: (id) => work.onSession(id),
+            onSession: (id) => work.onSession(id, preface),
             ...(run.denied && { denied: run.denied }),
             ...(work.spentBefore && { spentBefore: work.spentBefore }),
             ...(work.onSpent && { onSpent: (total: number) => work.onSpent!(total) }),

@@ -809,6 +809,12 @@ export interface HarnessSession {
   undone?: string[]
   /** What the session has cost so far at API prices: Claude Code reports a running total. */
   spent?: number
+  /**
+   * What Claude Code's session started with in its system prompt beyond the chat's instructions
+   * (the chat before a `/command`, the note on a transcript): sent again on each run that carries
+   * it on, as the system prompt goes fresh each time.
+   */
+  preface?: string
 }
 
 /**

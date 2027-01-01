@@ -305,8 +305,9 @@ function workOptions(
     // Rendered fresh for every run (`snapshot: false`). Claude Code otherwise keeps a session's
     // first system prompt and sends it on every resume and side question, so a changed system
     // prompt, persona, memory or worktree note would never reach it. Its own part stays the same
-    // from run to run (git status goes in the first message), so the prompt cache is only lost
-    // when what we append changes, as in a chat on your keys.
+    // from run to run (git status, the folder and the date go in messages), so the prompt cache is
+    // only lost when what we append changes, as in a chat on your keys. What a session started
+    // with beyond that is kept with it and sent again (`preface`, toWorkInput).
     systemPrompt: { type: 'preset', preset: 'claude_code', ...(append && { append }), snapshot: false },
     mcpServers: { ...(work.mcpServers as Record<string, McpServerConfig>), ...(ours && { [OUR_SERVER]: ours }) },
     strictMcpConfig: true,

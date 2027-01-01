@@ -1771,6 +1771,61 @@ describe('ChatService', () => {
       expect(runs[2]!.work!.sessionId).toBeNull()
     })
 
+    it('keeps what a session started with in its system prompt, and sends it again when it carries on', async () => {
+      const runs: Parameters<RunClaude>[0][] = []
+      const run: RunClaude = (input) => {
+        if (input.work) runs.push(input)
+        // Carrying a session on keeps its ID.
+        const session = input.work?.sessionId ?? `session-${runs.length}`
+        return {
+          messages: (async function* () {
+            yield { type: 'system', subtype: 'init', session_id: session } as unknown as SDKMessage
+            yield {
+              type: 'assistant',
+              parent_tool_use_id: null,
+              message: { content: [{ type: 'text', text: 'Done.' }] },
+            } as unknown as SDKMessage
+            yield {
+              type: 'result',
+              subtype: 'success',
+              is_error: false,
+              usage: { input_tokens: 10, output_tokens: 3 },
+              total_cost_usd: 0,
+              stop_reason: 'end_turn',
+            } as unknown as SDKMessage
+          })(),
+          effort: Promise.resolve(undefined),
+          denied: new Set(),
+        }
+      }
+      const { store, service } = setup(new ClaudeCodeModel('sonnet', run) as unknown as MockLanguageModelV4)
+      const chat = await store.createChat(
+        { providerId: 'claude-code', modelId: 'sonnet' },
+        { folder: '/dev/app', worksInFolder: true },
+      )
+      const sent = async (text: string) => {
+        await service.send(chat.id, text, [])
+        await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false))
+      }
+      // A first message starts a session with nothing beyond the chat's instructions.
+      await sent('Add a date parser')
+      expect((await store.getChat(chat.id))!.harnessSession).not.toHaveProperty('preface')
+      // On another login it starts a new session with the chat so far, before a / command.
+      await store.updateChat(chat.id, { model: { providerId: 'claude-code~2', modelId: 'sonnet' } })
+      await sent('/code-review src')
+      expect(runs[1]!.work!.sessionId).toBeNull()
+      const preface = (await store.getChat(chat.id))!.harnessSession!.preface!
+      expect(preface).toContain('<user>\nAdd a date parser\n</user>')
+      // Carrying it on, the chat before the command goes again, after the instructions as they are
+      // now, and stays with the session.
+      await store.updateChat(chat.id, { systemPrompt: 'Answer as a pirate.' })
+      await sent('Fix the first')
+      expect(runs[2]!.work).toMatchObject({ sessionId: 'session-2', preface })
+      expect(runs[2]!.system).toContain('Answer as a pirate.')
+      expect(runs[2]!.system.endsWith(preface)).toBe(true)
+      expect((await store.getChat(chat.id))!.harnessSession).toMatchObject({ id: 'session-2', preface })
+    })
+
     it('shows the plan on its card when Claude Code reads it from its plan file (2.1.352)', async () => {
       const seen: unknown[] = []
       let events: AppEvent[] = []

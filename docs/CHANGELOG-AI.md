@@ -15,11 +15,17 @@ a side question's fork.
 
 - **What it costs:** only a cache miss when the appended text changes. Against the harness check's
   fake API, three replies in a git folder with files changed between them sent byte-identical
-  system prompts until pockagent's part changed: Claude Code 2.1.352 sends git status, the working
-  folder, the OS and the date as messages after your first one, not in the system prompt.
-  `excludeDynamicSections` wasn't needed.
-- The harness check's side question now checks that the fork and the next reply each get the
-  system prompt their run gave, and `cli-asks.test.ts` that the option is set.
+  system prompts until pockagent's part changed: Claude Code 2.1.352 puts git status in a
+  `<system-reminder>` at the start of your first message, and the folder, the OS and the date in a
+  system message after it, not in the system prompt. `excludeDynamicSections` wasn't needed.
+- **What the record was holding.** A new session's system prompt carried more than the chat's
+  instructions: the chat so far when a `/command` started it (a command has to start its message,
+  so the chat can't go in one), and the note on a transcript. The record kept them for the whole
+  session; without it they'd go after the first reply. A fresh review caught it. pockagent now keeps
+  that part with the session (`HarnessSession.preface`, from `toWorkInput`) and sends it again.
+- The harness check's side question checks that the fork and the next reply each get the system
+  prompt their run gave, and a new check that a session started with a `/command` keeps the chat
+  before it. `cli-asks.test.ts` checks the option is set.
 
 ## 2027-01-01: Claude Code keeps a session's first system prompt; background commands
 

@@ -689,6 +689,51 @@ describe.skipIf(!path)('Claude Code', () => {
     }
   })
 
+  it('keeps the chat before a / command that started a session, on the runs that carry it on', async () => {
+    const work = scratch('claude-command-session')
+    mkdirSync(join(folder, 'commands'), { recursive: true })
+    writeFileSync(join(folder, 'commands', 'greet.md'), '---\ndescription: Say hello\n---\nSay hello to $ARGUMENTS.')
+    try {
+      const api = await serve([anthropicText('Hello, Liam.'), anthropicText('Kiwi.')])
+      let session: string | null = null
+      let preface: string | undefined
+      const first = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), {
+          ...workIn(work, []),
+          onSession: (id: string, started?: string) => {
+            session = id
+            preface = started
+          },
+        }),
+        system: 'You are the harness check.',
+        messages: [
+          { role: 'user', content: 'Remember the word kiwi.' },
+          { role: 'assistant', content: 'Noted.' },
+          { role: 'user', content: '/greet Liam' },
+        ],
+      })
+      expect(await first.text).toBe('Hello, Liam.')
+      expect(preface).toContain('Remember the word kiwi.')
+      const next = streamText({
+        model: working(claudeCodeModel({ path: path!, folder, account: 'check' }, 'sonnet'), {
+          ...workIn(work, []),
+          sessionId: session,
+          ...(preface && { preface }),
+        }),
+        system: 'You are the harness check.',
+        prompt: 'Which word was it?',
+      })
+      expect(await next.text).toBe('Kiwi.')
+      // The chat before the command is in no message, only the session's system prompt: it goes
+      // again, since the system prompt is sent fresh each run (\`snapshot: false\`).
+      const [, resumed] = api.sent.filter(isMessages).map((s) => body(s))
+      expect(JSON.stringify(resumed!.messages)).not.toContain('Remember the word kiwi.')
+      expect(JSON.stringify(resumed!.system)).toContain('Remember the word kiwi.')
+    } finally {
+      rmSync(join(folder, 'commands'), { recursive: true, force: true })
+    }
+  })
+
   it('lets edits go as Edits says, but asks about its own settings and commands', async () => {
     const work = scratch('claude-edits')
     const calls = (): Parameters<typeof serve>[0] => [

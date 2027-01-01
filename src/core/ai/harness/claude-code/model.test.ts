@@ -788,6 +788,51 @@ describe('Claude Code’s own / commands', () => {
     expect(input.system).toContain('<assistant>\nAdded parseDate.\n</assistant>')
   })
 
+  it('keeps the chat it put with a command for the rest of the session (snapshot: false)', () => {
+    const prompt = [
+      { role: 'system' as const, content: 'SYS' },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Add a date parser' }] },
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Added parseDate.' }] },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: '/code-review src' }] },
+    ]
+    const started = toWorkInput(prompt, false, '(You were undone.)')
+    // What the session starts with beyond the chat's instructions, to be kept with it.
+    expect(started.system).toBe(`SYS\n\n${started.preface}`)
+    expect(started.preface).toContain('<user>\nAdd a date parser\n</user>')
+    expect(started.preface).toMatch(/\(You were undone\.\)$/)
+    // The next reply carries the session on, with the chat's instructions as they are now: the
+    // chat before the command is only in the session's system prompt, so it goes again.
+    const next = [
+      { role: 'system' as const, content: 'SYS, changed' },
+      ...prompt.slice(1),
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Two findings.' }] },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Fix the first' }] },
+    ]
+    const carried = toWorkInput(next, true, undefined, started.preface)
+    expect(carried.system).toBe(`SYS, changed\n\n${started.preface}`)
+    expect(carried.content).toEqual([{ type: 'text', text: 'Fix the first' }])
+    expect(carried.preface).toBeUndefined()
+    // A command while carrying on: the kept part, then the note for this run.
+    const command = toWorkInput(next.slice(0, -1).concat(prompt.slice(-1)), true, '(Undone.)', started.preface)
+    expect(command.system).toBe(`SYS, changed\n\n${started.preface}\n\n(Undone.)`)
+  })
+
+  it('keeps what a new session’s transcript needs for the rest of the session', () => {
+    const prompt = [
+      { role: 'system' as const, content: 'SYS' },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'First' }] },
+      { role: 'assistant' as const, content: [{ type: 'text' as const, text: 'Edited a.ts.' }] },
+      { role: 'user' as const, content: [{ type: 'text' as const, text: 'Second' }] },
+    ]
+    const started = toWorkInput(prompt, false, '(You were undone.)')
+    expect(started.system).toBe(`SYS\n\n${started.preface}`)
+    expect(started.preface).toMatch(/^The conversation so far[\s\S]*\(You were undone\.\)$/)
+    expect(toWorkInput(prompt, true, undefined, started.preface).system).toBe(`SYS\n\n${started.preface}`)
+    // A session started on a first message has nothing to keep.
+    const first = toWorkInput(prompt.slice(0, 2), false)
+    expect(first).toEqual({ system: 'SYS', content: [{ type: 'text', text: 'First' }] })
+  })
+
   it('keeps an earlier model’s tool results in the chat it puts with a command', () => {
     const input = toWorkInput(
       [

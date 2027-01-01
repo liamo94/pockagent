@@ -2252,7 +2252,10 @@ it first, as a stack of two: Waiting for Merge when green, then Carry on when do
   changed system prompt, persona, memory or worktree note reaches the next reply and a side
   question. Measured against the harness check's fake API first: Claude Code's own part of the
   prompt stays the same from reply to reply (git status, the folder and the date go in messages),
-  so the cache is only lost when what pockagent appends changes. #649
+  so the cache is only lost when what pockagent appends changes. A fresh review found what the
+  record had been holding: a session started with a `/command` had the chat before it in its
+  system prompt, and nowhere else. That part is now kept with the session (`preface`) and sent
+  again on each run that carries it on. #649
 
 ## Snooze (1 January 2027)
 

@@ -472,10 +472,11 @@ The requests are the interesting part. They show what a harness really sends, as
 its docs say:
 
 - **Claude Code** adds its own system prompt blocks around yours: a billing header that names
-  the caller (`cc_entrypoint`) and its instructions. The parts that change (the folder, the OS,
-  the date, git status) go as messages after your first one, not in the system prompt, so the
-  system prompt stays the same from reply to reply and the prompt cache holds. In a folder, it
-  offers its whole toolset, including `AskUserQuestion` and subagents.
+  the caller (`cc_entrypoint`) and its instructions. The parts that change stay out of the system
+  prompt: git status goes in a `<system-reminder>` at the start of your first message, and the
+  folder, the OS and the date in a system message right after it. So the system prompt stays the
+  same from reply to reply and the prompt cache holds. In a folder, it offers its whole toolset,
+  including `AskUserQuestion` and subagents.
 - **Claude Code records a session's system prompt at its first turn**, by default. It saves it in
   the session (a `prompt_snapshot`) and sends that copy on every resume and fork, whatever the
   next run appends (2.1.352). A prompt that changes mid-conversation loses the cache and, with
@@ -483,6 +484,14 @@ its docs say:
   system prompt, persona and memory, which you can change at any time, so it turns the record off
   (`systemPrompt.snapshot: false`) and pays for a cache miss only when you change one. The harness
   check shows a side question's own system prompt arriving.
+- **What a session starts with has to be sent again, then.** When Claude Code picks up a chat that
+  began elsewhere (another model, or another login), pockagent puts the chat so far in the first
+  message, with a note in the system prompt saying so. A `/command` has to start its message, so
+  then the chat so far goes in the system prompt itself, and in no message at all. With the record
+  off, the next reply would lose it, so pockagent keeps that part with the session
+  (`HarnessSession.preface`) and sends it after the chat's instructions on every run that carries
+  the session on. The harness check starts a session with `/greet` after a chat and checks the
+  resumed run still has the chat in its system prompt.
 - **Codex** sends three or four developer messages before yours: its persona, the sandbox's rules,
   the skills it has and a `<tools>` list.
 - **Codex's newest models (GPT-6) get no tool definitions at all.** Their tools are built in, and
