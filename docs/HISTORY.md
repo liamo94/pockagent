@@ -2322,6 +2322,7 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
 - **Claude Code's subagents folded under their call** (step 1 of ROADMAP's "Agents that hand off
   work", now gone from it). A subagent's calls fold under its "Hand off: …" row, with its model,
   time, a progress line (`agentProgressSummaries`) and Stop for that one (`Query.stopTask`); opened,
-  its brief, calls, tokens and answer. Its state comes from Claude Code's task messages, since most
-  subagents run in the background. Tokens, not the cost the roadmap asked for: Claude Code says no
-  subagent's cost. A plan review found seven holes first (DECISIONS.md). #654
+  its brief, calls and tokens, and its answer when it ran in the foreground. Its state comes from
+  Claude Code's task messages, since most subagents run in the background. Tokens, not the cost the
+  roadmap asked for: Claude Code says no subagent's cost. A plan review found seven holes first
+  (DECISIONS.md). #654

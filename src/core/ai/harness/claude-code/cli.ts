@@ -1145,13 +1145,15 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         stopSubagent: async (toolCallId: string) => {
           const task = agentTask.get(toolCallId)
           if (!task || abortController.signal.aborted) return false
+          // Pressed again while the first stop is on its way: that one still counts.
+          const first = !stopping.has(toolCallId)
           stopping.add(toolCallId)
           try {
             await session.stopTask(task)
             return true
           } catch {
             // It had ended already.
-            stopping.delete(toolCallId)
+            if (first) stopping.delete(toolCallId)
             return false
           }
         },

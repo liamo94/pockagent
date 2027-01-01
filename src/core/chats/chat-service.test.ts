@@ -5615,6 +5615,12 @@ describe('Claude Code’s subagents (Agents that hand off work, step 1)', () => 
           parent_tool_use_id: 'a',
           message: { content: [{ type: 'tool_use', id: 's1', name: 'Bash', input: { command: 'ls' } }] },
         } as unknown as SDKMessage
+        // Its searches fold too.
+        yield {
+          type: 'assistant',
+          parent_tool_use_id: 'a',
+          message: { content: [{ type: 'tool_use', id: 'w1', name: 'WebSearch', input: { query: 'dates' } }] },
+        } as unknown as SDKMessage
         await onward
         yield sys('task_notification', {
           task_id: 't1',
@@ -5671,5 +5677,6 @@ describe('Claude Code’s subagents (Agents that hand off work, step 1)', () => 
     })
     expect(tools.find((p) => p.toolCallId === 'a')!.subagent).not.toHaveProperty('stoppable')
     expect(tools.find((p) => p.toolCallId === 's1')).toMatchObject({ parent: 'a' })
+    expect(tools.find((p) => p.toolCallId === 'w1')).toMatchObject({ parent: 'a', provider: true })
   })
 })

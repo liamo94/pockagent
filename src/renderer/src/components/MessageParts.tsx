@@ -158,7 +158,10 @@ export function MessageParts({
   const folded = !streaming && tools.length >= 2
   const shown = new Set(parts.flatMap((p) => (p.type === 'tool' ? [madeOf(p)?.attachmentId] : [])))
   const loose = pictures.filter((a) => a.kind === 'image' && !shown.has(a.id))
-  const unrun = streaming ? undefined : parts.find((p) => p.type === 'tool' && whyNotRun(p.state, ending))
+  // Not one folded under a hand-off, whose why would be out of sight: the hand-off says it.
+  const unrun = streaming
+    ? undefined
+    : parts.find((p, i) => p.type === 'tool' && !tree.folded.has(i) && whyNotRun(p.state, ending))
   return (
     <Ended value={{ ending, tryAgain: onTryAgain, tryAgainOn: unrun?.type === 'tool' ? unrun.toolCallId : undefined }}>
       <HandOffs.Provider value={{ chatId, messageId, parts, under: tree.under }}>
@@ -750,86 +753,107 @@ function HandOffCall({ fold, part, live }: { fold: string; part: ToolPart; live:
   // Its answer, not the note a background one's call came back with.
   const answer = sub.answer ?? (sub.background ? undefined : part.output)
   return (
-    <div className="flex flex-col gap-0.5">
-      <Fold fold={fold}>
-        <summary className={cn(FOLD_ROW, 'items-center')}>
-          <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
-          {running ? <Spinner className="size-3.5 shrink-0" /> : <BotIcon className="size-3.5 shrink-0" />}
-          <span className="min-w-0 truncate" title={part.toolName}>
-            {part.summary ?? 'Hand off'}
-          </span>
-          {meta && (
-            <span
-              className={cn(
-                'ml-auto shrink-0 tabular-nums',
-                (sub.state === 'failed' || (!sub.state && part.state === 'error')) && 'text-destructive',
-              )}
-              title={[model && `Its model: ${model}`, ...counts].filter(Boolean).join(' · ') || undefined}
-            >
-              {meta}
+    <WithWhy part={part} live={live}>
+      <div className="flex flex-col gap-0.5">
+        <Fold fold={fold}>
+          <summary className={cn(FOLD_ROW, 'items-center')}>
+            <ChevronRightIcon className="size-3.5 shrink-0 transition-transform [details[open]>summary_&]:rotate-90" />
+            {running ? <Spinner className="size-3.5 shrink-0" /> : <BotIcon className="size-3.5 shrink-0" />}
+            <span className="min-w-0 truncate" title={part.toolName}>
+              {part.summary ?? 'Hand off'}
             </span>
-          )}
-        </summary>
-        <div className={cn(FOLD_BODY, 'selectable space-y-2')}>
-          {(model || counts.length > 0) && (
-            <div className="text-muted-foreground">{[model, ...counts].filter(Boolean).join(' · ')}</div>
-          )}
-          {typeof brief === 'string' && brief.trim() && (
-            <div className="space-y-0.5">
-              <div className="text-muted-foreground">Its brief</div>
-              <p className="whitespace-pre-wrap">{brief.trim()}</p>
-            </div>
-          )}
-          {calls.length > 0 && (
-            <div className="-mx-1 flex flex-col gap-0.5">
-              {calls.map(({ i, part: call }) => (
-                <ToolRow key={i} fold={foldKey(messageId, i)} part={call} live={live} />
-              ))}
-            </div>
-          )}
-          {part.error && <pre className="font-mono whitespace-pre-wrap text-destructive">{part.error}</pre>}
-          {answer !== undefined && (
-            <div className="space-y-0.5">
-              <div className="text-muted-foreground">Its answer</div>
-              <pre className="font-mono whitespace-pre-wrap wrap-anywhere text-muted-foreground">{pretty(answer)}</pre>
-            </div>
-          )}
-          <InToolLog toolCallId={part.toolCallId} />
-        </div>
-      </Fold>
-      {running && (doing || sub.stoppable) && (
-        <div className="flex min-h-6 items-center gap-2 pl-5 text-xs text-muted-foreground">
-          <span className="min-w-0 flex-1 truncate" title={doing}>
-            {doing && `${doing.replace(/[.…]+$/, '')}…`}
-          </span>
-          {sub.stoppable && (
-            <Button
-              size="xs"
-              variant="ghost"
-              disabled={stopping}
-              title="Stop this subagent; the reply carries on without it"
-              onClick={() => {
-                setStopping(true)
-                // It had ended already: nothing to wait for.
-                reportErrors(
-                  api.messages.stopSubagent(chatId, part.toolCallId).then((stopped) => stopped || setStopping(false)),
-                )
-              }}
-            >
-              {stopping ? 'Stopping…' : 'Stop'}
-            </Button>
-          )}
-        </div>
-      )}
+            {meta && (
+              <span
+                className={cn(
+                  'ml-auto shrink-0 tabular-nums',
+                  (sub.state === 'failed' || (!sub.state && part.state === 'error')) && 'text-destructive',
+                )}
+                title={[model && `Its model: ${model}`, ...counts].filter(Boolean).join(' · ') || undefined}
+              >
+                {meta}
+              </span>
+            )}
+          </summary>
+          <div className={cn(FOLD_BODY, 'selectable space-y-2')}>
+            {(model || counts.length > 0) && (
+              <div className="text-muted-foreground">{[model, ...counts].filter(Boolean).join(' · ')}</div>
+            )}
+            {typeof brief === 'string' && brief.trim() && (
+              <div className="space-y-0.5">
+                <div className="text-muted-foreground">Its brief</div>
+                <p className="whitespace-pre-wrap">{brief.trim()}</p>
+              </div>
+            )}
+            {calls.length > 0 && (
+              <div className="-mx-1 flex flex-col gap-0.5">
+                {calls.map(({ i, part: call }) => (
+                  <ToolRow key={i} fold={foldKey(messageId, i)} part={call} live={live} />
+                ))}
+              </div>
+            )}
+            {part.error && <pre className="font-mono whitespace-pre-wrap text-destructive">{part.error}</pre>}
+            {answer !== undefined && (
+              <div className="space-y-0.5">
+                <div className="text-muted-foreground">Its answer</div>
+                <pre className="font-mono whitespace-pre-wrap wrap-anywhere text-muted-foreground">
+                  {pretty(answer)}
+                </pre>
+              </div>
+            )}
+            <InToolLog toolCallId={part.toolCallId} />
+          </div>
+        </Fold>
+        {running && (doing || sub.stoppable) && (
+          <div className="flex min-h-6 items-center gap-2 pl-5 text-xs text-muted-foreground">
+            <span className="min-w-0 flex-1 truncate" title={doing}>
+              {doing && `${doing.replace(/[.…]+$/, '')}…`}
+            </span>
+            {sub.stoppable && (
+              <Button
+                size="xs"
+                variant="ghost"
+                disabled={stopping}
+                title="Stop this subagent; the reply carries on without it"
+                onClick={() => {
+                  setStopping(true)
+                  // It had ended already: nothing to wait for.
+                  reportErrors(
+                    api.messages.stopSubagent(chatId, part.toolCallId).then((stopped) => stopped || setStopping(false)),
+                  )
+                }}
+              >
+                {stopping ? 'Stopping…' : 'Stop'}
+              </Button>
+            )}
+          </div>
+        )}
+      </div>
+    </WithWhy>
+  )
+}
+
+/** Under a call that didn't run or finish, why, and on the first one, what to do (12.23). */
+function WithWhy({ part, live, children }: { part: ToolPart; live: boolean; children: ReactNode }) {
+  const { ending, tryAgain, tryAgainOn } = useContext(Ended)
+  const why = live ? null : whyNotRun(part.state, ending)
+  if (!why) return children
+  return (
+    <div className="flex flex-col gap-1">
+      {children}
+      <div className="flex items-center gap-2 text-xs text-muted-foreground">
+        <span className="min-w-0 flex-1">{why}</span>
+        {tryAgain && tryAgainOn === part.toolCallId && (
+          <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
+            Try again
+          </Button>
+        )}
+      </div>
     </div>
   )
 }
 
 function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
   const label = (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
-  const { ending, tryAgain, tryAgainOn } = useContext(Ended)
-  // Under a call that didn't run or finish, why, and on the first one, what to do (12.23).
-  const why = live ? null : whyNotRun(part.state, ending)
   const call = (
     <Fold fold={fold}>
       <summary className={cn(FOLD_ROW, 'items-center')}>
@@ -883,19 +907,10 @@ function ToolCall({ fold, part, live }: { fold: string; part: ToolPart; live: bo
       </div>
     </Fold>
   )
-  if (!why) return call
   return (
-    <div className="flex flex-col gap-1">
+    <WithWhy part={part} live={live}>
       {call}
-      <div className="flex items-center gap-2 text-xs text-muted-foreground">
-        <span className="min-w-0 flex-1">{why}</span>
-        {tryAgain && tryAgainOn === part.toolCallId && (
-          <Button size="xs" variant="outline" onClick={tryAgain} title="Write this reply again, keeping this one">
-            Try again
-          </Button>
-        )}
-      </div>
-    </div>
+    </WithWhy>
   )
 }
 

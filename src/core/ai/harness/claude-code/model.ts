@@ -440,7 +440,9 @@ export async function* toStreamParts(
   const handOffEnded = (toolCallId: string, said: unknown, isError: boolean): void => {
     const out = (said ?? {}) as AgentOutputSaid
     const model = typeof out.resolvedModel === 'string' && out.resolvedModel ? { model: out.resolvedModel } : {}
-    if (out.status === 'async_launched') subagent(toolCallId, { background: true, ...model })
+    // Started in the background (or on Claude Code's servers): it carries on past its call.
+    if (out.status === 'async_launched' || out.status === 'remote_launched')
+      subagent(toolCallId, { background: true, ...model })
     else if (out.status === 'completed') {
       const answer = Array.isArray(out.content)
         ? out.content.flatMap((b) => (b?.type === 'text' && typeof b.text === 'string' ? [b.text] : [])).join('\n\n')
@@ -562,7 +564,9 @@ export async function* toStreamParts(
         const id = message.tool_use_id
         started.add(id)
         handOffOf.set(message.task_id, id)
-        subagent(id, { state: 'running', startedAt: Date.now(), ...(work.stopping && { stoppable: true as const }) })
+        // Stop reaches a subagent's own task (`ClaudeRun.stopSubagent` keeps only those).
+        const stoppable = !!work.stopping && message.task_type === 'local_agent'
+        subagent(id, { state: 'running', startedAt: Date.now(), ...(stoppable && { stoppable: true as const }) })
       } else if (message.subtype === 'task_progress' && message.tool_use_id && started.has(message.tool_use_id)) {
         const { summary, usage: used } = message
         subagent(message.tool_use_id, {
@@ -584,8 +588,9 @@ export async function* toStreamParts(
           }),
         })
       } else if (message.subtype === 'task_updated' && handOffOf.has(message.task_id)) {
+        const id = handOffOf.get(message.task_id)!
         const state = ENDED_TASK[message.patch.status ?? '']
-        if (state) subagent(handOffOf.get(message.task_id)!, { state })
+        if (state) subagent(id, { state: state === 'failed' && work.stopping?.has(id) ? 'stopped' : state })
       }
     } else if (message.type === 'result') {
       if (message.subtype === 'success' && !message.is_error) {
@@ -723,7 +728,7 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
     // What it applied is the level sent, so the reply and the inspector say so when the CLI lowered it.
     // With thinking off, the effort it would apply doesn't matter.
     // Stop on one of its subagents reaches it while this run lasts.
-    if (run.stopSubagent) work?.onStopper?.(run.stopSubagent)
+    const unstop = run.stopSubagent ? work?.onStopper?.(run.stopSubagent) : undefined
     const applied = thinkingOff ? null : await run.effort
     const effort = applied === undefined ? asked : (applied ?? undefined)
     const parts = toStreamParts(
@@ -746,14 +751,18 @@ export class ClaudeCodeModel implements LanguageModelV4, WorksInFolder, Searches
       async pull(controller) {
         try {
           const next = await parts.next()
-          if (next.done) controller.close()
-          else controller.enqueue(next.value)
+          if (next.done) {
+            unstop?.()
+            controller.close()
+          } else controller.enqueue(next.value)
         } catch (error) {
+          unstop?.()
           controller.enqueue({ type: 'error', error })
           controller.close()
         }
       },
       async cancel() {
+        unstop?.()
         await parts.return(undefined)
       },
     })

@@ -217,8 +217,11 @@ interface Run {
   steers: string[]
   /** A harness at work takes them as they come: this wakes it (`HarnessWork.steers`). */
   wakeHarness?: () => void
-  /** Stops one of the harness's subagents by its hand-off's call ID, while it runs. */
-  stopSubagent?: (toolCallId: string) => Promise<boolean>
+  /**
+   * Stops one of the harness's subagents by its hand-off's call ID: one for each harness run going,
+   * two side by side, each answering only for its own.
+   */
+  stoppers: Set<(toolCallId: string) => Promise<boolean>>
   /** Answers the step-limit question while it's asked (9.5). */
   keepGoing?: (yes: boolean) => void
   /** Answers each sign-in card while it asks, by server (9.7). */
@@ -473,7 +476,8 @@ export class ChatRunner {
    * reply running: the model hears it stopped. False when there's none to stop.
    */
   async stopSubagent(chatId: string, toolCallId: string): Promise<boolean> {
-    return (await this.runs.get(chatId)?.stopSubagent?.(toolCallId)) ?? false
+    for (const stop of this.runs.get(chatId)?.stoppers ?? []) if (await stop(toolCallId)) return true
+    return false
   }
 
   /** Answers a sign-in card (9.7): sign in to the server now and go on with it, or go on without it. */
@@ -742,7 +746,13 @@ export class ChatRunner {
    */
   private begin(chatId: string, status: ChatStatus): Run {
     if (this.runs.has(chatId)) throw new Error('Wait for the current reply, or stop it first.')
-    const run: Run = { controller: new AbortController(), replies: [], steers: [], signIns: new Map() }
+    const run: Run = {
+      controller: new AbortController(),
+      replies: [],
+      steers: [],
+      signIns: new Map(),
+      stoppers: new Set(),
+    }
     this.runs.set(chatId, run)
     this.deps.statuses.set(chatId, status)
     return run
@@ -1061,8 +1071,8 @@ export class ChatRunner {
       // Its subagents: how each is getting on, shown on its hand-off, and Stop for one.
       work.onSubagent = (toolCallId, change) => onEvent({ type: 'subagent', toolCallId, change })
       work.onStopper = (stop) => {
-        if (stop) run.stopSubagent = stop
-        else delete run.stopSubagent
+        run.stoppers.add(stop)
+        return () => void run.stoppers.delete(stop)
       }
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.

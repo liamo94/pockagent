@@ -105,8 +105,11 @@ export interface HarnessWork {
   onWaiting?(commands: BackgroundCommand[] | null): void
   /** How a subagent one of its hand-offs started is getting on, by the hand-off's call ID. */
   onSubagent?(toolCallId: string, change: Partial<SubagentRun>): void
-  /** Stops one subagent by its hand-off's call ID, while the run lasts; null once it's over. */
-  onStopper?(stop: ((toolCallId: string) => Promise<boolean>) | null): void
+  /**
+   * Stops one of this run's subagents by its hand-off's call ID (false: not one of its own). The
+   * harness calls what it returns once the run is over.
+   */
+  onStopper?(stop: (toolCallId: string) => Promise<boolean>): () => void
 }
 
 /** A command, or a subagent, a harness left running in the background. */

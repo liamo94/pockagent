@@ -1188,8 +1188,9 @@ Follow-ups from code reviews. They're small, and would get lost otherwise.
   not running.
 - **Claude Code's subagents in the reply** (shipped, from 9.12). A subagent's calls fold under the
   hand-off that started it, whose row says its model and time, with a line on what it's doing and
-  Stop for that one while it runs; opened, its brief, its calls, its tokens and its answer. Tokens,
-  not cost: Claude Code says no subagent's cost.
+  Stop for that one while it runs; opened, its brief, its calls, its tokens, and its answer when it
+  ran in the foreground (Claude Code hands a background one's answer to its model only). Tokens, not
+  cost: Claude Code says no subagent's cost.
 - **Codex's subagents in the reply** (from the orchestrator review). Codex's own subagents show
   only as their tool calls, and end with the reply's turn: show each under the call that started
   it, and keep the reply open while one runs.

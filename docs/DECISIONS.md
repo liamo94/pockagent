@@ -3962,7 +3962,8 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           rows beside the call, as if the main agent made them. Now each says which hand-off it ran
           under (`ToolPart.parent`, from `parent_tool_use_id`) and folds under it. The hand-off's
           row says its model and time, with a line on what it's doing and Stop while it runs;
-          opened, its brief, its calls, its tokens and tool calls, and its answer.
+          opened, its brief, its calls, its tokens and tool calls, and its answer when it ran in the
+          foreground (a background one's reaches only its model).
           - **Mostly in the background.** Claude Code runs a subagent there unless its call says not
             to, so the call comes back at once saying it started, and the subagent carries on with
             the reply held open for it (#648). So how a subagent is getting on comes from Claude
@@ -4002,6 +4003,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - **Fixed on the way:** a row opened inside another, or inside "Used 4 tools", turned its
             chevron with the outer one (the variant matched any open fold above it), and "Used 4
             tools" shared its open state with its first row, so opening one opened both.
+          - **PR review:** Stop reached only the last Claude Code run's subagents side by side, and
+            kept a finished run's; each run now answers for its own and goes when it ends. A reply
+            stopped with a hand-off still running lost Try again (the hand-off never said why, and
+            the reply's Stopped went); it says why now, and a call folded under it no longer counts
+            as the one that says. A subagent's web searches fold too. A `task_updated` that says
+            failed after Stop reads as stopped, as the others do, Stop shows only for a subagent's
+            own task, and a second press doesn't undo the first.
           - **Not yet:** Codex's subagents (step 4), and checking all of this against a real Claude
             Code run in the harness check; the app was checked with replies made to look like one,
             the stream with Claude Code's messages as its SDK types them.

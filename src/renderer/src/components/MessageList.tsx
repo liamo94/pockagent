@@ -74,6 +74,7 @@ import { chatPdfs, pdfPageLimit, textSwitch, type PdfGoing } from '@shared/pdf'
 import { markdownToPlainText } from '@shared/plain-text'
 import { thinkingNote } from '@shared/reasoning'
 import { replyEnding, whyNotRun } from '@shared/tool-endings'
+import { handOffTree } from '@shared/hand-offs'
 import { searchOver, textTokensOf } from '@shared/retrieval'
 import { formatTokens } from '@shared/format'
 import {
@@ -992,7 +993,11 @@ function AssistantMessage({
   // The composer already shows the chat's model; only name one that differs.
   // A tool it left unrun says why under it ("…when you stopped the reply"), so the row doesn't say
   // Stopped as well.
-  const toolSaysWhy = message.parts.some((p) => p.type === 'tool' && whyNotRun(p.state, replyEnding(message)) !== null)
+  // One folded under a hand-off is out of sight, so it doesn't count.
+  const folded = handOffTree(message.parts).folded
+  const toolSaysWhy = message.parts.some(
+    (p, i) => p.type === 'tool' && !folded.has(i) && whyNotRun(p.state, replyEnding(message)) !== null,
+  )
   const maybeNotes: (Note | false | null | undefined)[] = [
     message.status === 'stopped' &&
       !toolSaysWhy && {

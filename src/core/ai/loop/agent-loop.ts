@@ -436,7 +436,16 @@ async function readReply(
       const parent = said?.parent
       // Its web search (12.22) shows as a provider's does: a "Searched:" row and Sources.
       if (said?.search) {
-        onEvent({ type: 'tool-call', toolCallId, toolName, input, state: 'running', provider: true, step })
+        onEvent({
+          type: 'tool-call',
+          toolCallId,
+          toolName,
+          input,
+          state: 'running',
+          provider: true,
+          step,
+          ...(parent && { parent }),
+        })
         continue
       }
       onEvent({

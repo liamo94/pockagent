@@ -857,6 +857,37 @@ describe('Claude Code’s own / commands', () => {
   })
 })
 
+describe('Stop for a subagent, while its run lasts', () => {
+  it('hands the run’s stopper to the work, and takes it back when the run ends', async () => {
+    const stop = async () => true
+    const run: RunClaude = () => ({
+      messages: (async function* () {
+        yield* reply(['Done.'])
+      })(),
+      effort: Promise.resolve(undefined),
+      stopSubagent: stop,
+      stopping: new Set(),
+    })
+    const live = new Set<unknown>()
+    const given: unknown[] = []
+    const model = new ClaudeCodeModel('sonnet', run).withWork({
+      folder: '/dev/app',
+      sessionId: null,
+      onSession: () => {},
+      approve: async () => ({ allow: true }),
+      onStopper: (s) => {
+        live.add(s)
+        given.push(s)
+        return () => void live.delete(s)
+      },
+    })
+    const result = streamText({ model, prompt: 'Look' })
+    expect(await result.text).toBe('Done.')
+    expect(given).toEqual([stop])
+    expect(live.size).toBe(0)
+  })
+})
+
 describe('its subagents, folded under their hand-off (Agents that hand off work, step 1)', () => {
   const assistant = (parent: string | null, content: unknown[], model?: string) =>
     ({
@@ -996,6 +1027,21 @@ describe('its subagents, folded under their hand-off (Agents that hand off work,
     expect(stopped.changes.slice(1).map(([, c]) => c)).toEqual([{ state: 'stopped' }, { state: 'stopped' }])
     const refused = await run([handOff, result(null, 'a', 'Run it in the foreground.', undefined, true)])
     expect(refused.changes).toEqual([])
+  })
+
+  it('offers Stop only for a subagent’s own task, and a failed update after Stop reads as stopped', async () => {
+    const { changes } = await run(
+      [
+        handOff,
+        system('task_started', { task_id: 't1', tool_use_id: 'a', task_type: 'local_workflow', description: 'x' }),
+        system('task_updated', { task_id: 't1', patch: { status: 'failed' } }),
+      ],
+      new Set(['a']),
+    )
+    expect(changes).toEqual([
+      ['a', { state: 'running', startedAt: expect.any(Number) }],
+      ['a', { state: 'stopped' }],
+    ])
   })
 
   it('goes by what a task’s update says when it ended', async () => {
