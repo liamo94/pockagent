@@ -579,7 +579,9 @@ export class ChatRunner {
     const saving = [...stopped]
     for (const [chatId, run] of workers) {
       const link = run.worker!
-      if (stopped.includes(link.parentId) || link.asking > 0) continue
+      // A parent you stopped is stopping its workers already: they stopped because of you.
+      const parentStopping = !!this.runs.get(link.parentId)?.controller.signal.aborted
+      if (stopped.includes(link.parentId) || parentStopping || link.asking > 0) continue
       link.slept = true
       run.slept = true
       run.controller.abort()

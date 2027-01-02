@@ -609,7 +609,9 @@ export class ChatService {
    * connection drops under them, to carry on when it wakes. A tool waiting for your yes waits on.
    */
   async sleep(): Promise<void> {
-    this.slept = [...new Set([...this.slept, ...(await this.runner.stopForSleep())])]
+    // Read after the wait: a second sleep meanwhile has added its own.
+    const stopped = await this.runner.stopForSleep()
+    this.slept = [...new Set([...this.slept, ...stopped])]
   }
 
   /** The Mac is awake and back online (12.26): carries on each reply its sleep stopped, by itself. */
