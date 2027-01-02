@@ -449,7 +449,9 @@ function WorkerItem({
         <Button
           size="xs"
           variant="ghost"
-          disabled={stopping}
+          // Not `disabled`: a disabled button drops the mouse-down that keeps the search focused.
+          aria-disabled={stopping || undefined}
+          className={stopping ? 'opacity-50' : undefined}
           title="Stop this worker; the reply carries on without it"
           // The search keeps the focus, so ↑↓ and typing still work after a click; ⌘⌫ is the key.
           tabIndex={-1}
@@ -459,7 +461,7 @@ function WorkerItem({
           }}
           onClick={(e) => {
             e.stopPropagation()
-            onStop()
+            if (!stopping) onStop()
           }}
         >
           {stopping ? 'Stopping…' : 'Stop'}
