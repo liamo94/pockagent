@@ -303,7 +303,7 @@ code block, ↩ on an empty last line to leave it) and lists.
   changed files, Changed files in the sidebar's filter, and `has:changes`.
 - **Archive from the row** (shipped, 12.19b). An Archive button beside ⋯ when you point at a row.
 - **How long a reply has run** (shipped, 12.19b). A running chat's row shows the time so far,
-  beside the spinner, and so does ⌘K's Running chats.
+  beside the spinner, and so does ⌘K's Running page.
 - **Each chat keeps its scroll position** (shipped, 12.19b), until pockagent quits.
 - **A livelier sidebar** (shipped, Liam's list). Rows of two lines: the title and how long ago,
   then the model, tags as pills in their own colour and the folder (one line with Compact). A
@@ -518,8 +518,11 @@ pages, and Backspace goes back.
 - **Attach…** (shipped). Attach clipboard, Attach file…, Attach screenshot, Attach page… and Attach
   folder…, side by side so "att" lists them all, and in the composer's attach button menu, with
   Link code… (8.3) as "Code lines…".
-- **Next unread chat and Running chats** (shipped). With replies running in the background, this
-  is how you find the one that just finished.
+- **Next unread chat and Running…** (shipped). With replies running in the background, this is
+  how you find the one that just finished. Running… lists the workers running in any reply
+  (hand_off's and Claude Code's subagents) with their model, state, time, cost and Stop (⌘⌫), then
+  chats with a reply running, saying what each does or waits on (a background command, a worker),
+  then chats waiting on a merge, another chat or a timer.
 - **Reopen deleted chat** (shipped). The undo toast goes after a few seconds. This brings back
   the last deleted chat afterwards.
 - **Appearance: …** (shipped) and **Theme: …** (with a second theme). Light, dark or system, and
@@ -873,8 +876,8 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   wait their turn. Shipped (`hand_off`): workers on a model on your keys, with the parent's tools
   and mode, their cards in the parent, caps in Settings → Tools; workers on Claude Code or Codex,
   each in a copy of the folder of its own, never in a wider mode than the parent's; and chats on
-  Claude Code or Codex hand off too, their reply staying open for the answers. Still to come: the
-  Running page in ⌘K.
+  Claude Code or Codex hand off too, their reply staying open for the answers. ⌘K's Running… lists
+  every worker running, with Stop.
   _Idea: a subagent's fresh context keeps the parent's small, but it knows only the brief it was
   given, so the brief is the whole handover._
 - **Bots** (Later, Liam). Named agents with a job, their own memory, tools and folders, that keep

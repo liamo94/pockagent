@@ -14,6 +14,7 @@ import type { BranchPullRequests, BranchRef, BranchStatus, PullResult, SwitchRes
 import type { FixIt, GitHubPlace, PullRequestCheck } from './github'
 import type { MergeMethod, MergeRequest } from './merges'
 import type { CarryOn } from './waiting'
+import type { RunningWorker } from './hand-offs'
 import type { ChatPart } from './markdown'
 import type { McpServerInfo, McpServerInput } from './mcp'
 import type { SkillInfo } from './skills'
@@ -300,6 +301,11 @@ export interface PockagentApi {
      * call ID: the reply carries on. Resolves to false when there's none to stop.
      */
     stopSubagent(chatId: string, toolCallId: string): Promise<boolean>
+    /**
+     * The workers running now in every reply (hand_off's and Claude Code's subagents), for ⌘K's
+     * Running page, each with its model, state, time and cost.
+     */
+    runningWorkers(): Promise<RunningWorker[]>
     /**
      * Answers a running reply's sign-in card (9.7): sign in to the server in your browser, then go
      * on with it, or go on without it.
@@ -1375,6 +1381,7 @@ export const API_METHODS = {
     regenerate: true,
     steer: true,
     stopSubagent: true,
+    runningWorkers: true,
     keepGoing: true,
     act: true,
     undoReminder: true,

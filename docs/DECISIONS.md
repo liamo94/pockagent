@@ -4136,6 +4136,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             chat's rather than the reply's.
           - **Not yet:** a real Claude Code or Codex run (checked with scripted harnesses and
             Mock); a worker's copy set up (`node_modules`); merging a worker's commits for you.
+          - **⌘K's Running page** (the second PR): Running chats… is now Running… (its aliases
+            keep "running chats"). Workers come first, from the live replies' hand-off rows
+            (`runningHandOffs` in `shared/hand-offs.ts`, `messages.runningWorkers`), asked for
+            again each second while the page is open rather than pushed: it's a local call, only
+            while you look, and the rows' time and cost move anyway. Each opens its parent chat;
+            Stop, or ⌘⌫ on the highlighted one, stops that worker as the row's Stop does. Then
+            chats replying, whose line already says what a background command or worker they
+            wait on, then chats waiting on a merge, another chat or a timer. The command's count
+            takes those waits in. A worker's own chat isn't listed apart: its parent's row is it.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

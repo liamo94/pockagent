@@ -1,10 +1,10 @@
-import type { Chat, Message, MessagePart, TokenUsage, ToolPart } from './types'
+import type { Chat, Message, MessagePart, SubagentRun, TokenUsage, ToolPart } from './types'
 
 /**
  * Hand-offs: a call that starts a subagent, a fresh agent loop with a context of its own. Claude
  * Code's Agent tool (Task before 2.1) is step 1 of Agents that hand off work; pockagent's own
- * hand_off, for models on your keys, is step 2 (core/ai/tools/hand-off.ts), whose worker is a hidden
- * chat. The subagent's own calls say which hand-off they ran under (`ToolPart.parent`), and show
+ * hand_off, on a model on your keys or Claude Code or Codex, is step 2 (core/ai/tools/hand-off.ts),
+ * whose worker is a hidden chat. The subagent's own calls say which hand-off they ran under (`ToolPart.parent`), and show
  * folded under it.
  */
 
@@ -105,4 +105,32 @@ export function subagentModelName(id: string): string {
   if (!match) return id
   const [, family, major, minor] = match
   return `${family!.charAt(0).toUpperCase()}${family!.slice(1)} ${major}${minor ? `.${minor}` : ''}`
+}
+
+/**
+ * A worker running now, for ⌘K's Running page: one of ours (hand_off) or a harness's own subagent,
+ * in the reply of chat `chatId`, by its call there (`toolCallId`, which Stop takes).
+ */
+export interface RunningWorker {
+  chatId: string
+  toolCallId: string
+  /** Its row's words: "Hand off: Compare the plans". */
+  task: string
+  subagent: SubagentRun
+}
+
+/**
+ * The hand-offs of a reply still streaming whose workers run or wait their turn: as the row shows
+ * them running (one in the background carries on after its call came back). Not a worker's own
+ * calls, shown under it.
+ */
+export function runningHandOffs(parts: MessagePart[]): Omit<RunningWorker, 'chatId'>[] {
+  return parts.flatMap((part) => {
+    if (part.type !== 'tool' || part.parent || !isHandOff(part)) return []
+    const sub = part.subagent ?? {}
+    const running = sub.state
+      ? sub.state === 'running' || sub.state === 'queued'
+      : part.state === 'running' || !!sub.background
+    return running ? [{ toolCallId: part.toolCallId, task: part.summary ?? 'Hand off', subagent: sub }] : []
+  })
 }

@@ -380,6 +380,15 @@ describe('hand_off from a parent on Claude Code', () => {
       { timeout: 5000 },
     )
     expect(unseen).not.toHaveBeenCalled()
+    // ⌘K's Running page lists it, by its chat, with its model and Stop.
+    expect(service.runningWorkers()).toEqual([
+      {
+        chatId: chat.id,
+        toolCallId: 'toolu_0',
+        task: 'Hand off: Count files',
+        subagent: expect.objectContaining({ state: 'running', model: 'Test', stoppable: true, background: true }),
+      },
+    ])
     await workers.release('Count files')
     await sending
     await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce(), { timeout: 5000 })
@@ -401,6 +410,7 @@ describe('hand_off from a parent on Claude Code', () => {
     expect(row.summary).toBe('Hand off: Count files')
     expect(row.subagent).toMatchObject({ background: true, state: 'completed' })
     expect((await store.listMessages(chat.id)).filter((m) => m.role === 'assistant')).toHaveLength(1)
+    expect(service.runningWorkers()).toEqual([])
   })
 
   it('takes answers that come together in one turn, and what you send meanwhile with them', async () => {

@@ -3,7 +3,7 @@ import { describeError } from '../ai/errors'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
-import { isWorker, WORKER_CHAT_IS_READ_ONLY, withoutWorkers } from '@shared/hand-offs'
+import { isWorker, WORKER_CHAT_IS_READ_ONLY, withoutWorkers, type RunningWorker } from '@shared/hand-offs'
 import { memoryTokens } from '@shared/memory'
 import { byPockagent, finishedTools, messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -223,6 +223,11 @@ export class ChatService {
   /** Adds what you sent to the running reply, before its next step (9.5). False when none is running. */
   steer(chatId: string, text: string): boolean {
     return this.runner.steer(chatId, text)
+  }
+
+  /** The workers running now in every reply, for ⌘K's Running page. */
+  runningWorkers(): RunningWorker[] {
+    return this.runner.runningWorkers()
   }
 
   /** Stops one subagent of the running reply, by its hand-off's call ID. False when there's none. */

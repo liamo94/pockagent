@@ -1,5 +1,5 @@
-import { useState, type ComponentProps, type ReactNode } from 'react'
-import { BookmarkIcon, CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon } from 'lucide-react'
+import { useEffect, useState, type ComponentProps, type ReactNode } from 'react'
+import { BookmarkIcon, BotIcon, CircleCheckIcon, FolderIcon, FunnelIcon, MessageSquareIcon } from 'lucide-react'
 import {
   chatPlace,
   filterChoices,
@@ -18,7 +18,7 @@ import { filterSuggestions, finishFilter, parseSearch, passesHere, searchIn } fr
 import { allTags, sameTag } from '@shared/tags'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useSearch } from '@/hooks/useSearch'
-import { api } from '@/lib/api'
+import { api, reportErrors } from '@/lib/api'
 import { shortAgo, timeAgo } from '@/lib/format'
 import { linkChat } from '@/lib/link-chat'
 import { useChatStatus, useStore } from '@/lib/store'
@@ -34,7 +34,10 @@ import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { RunningTime } from '../RunningTime'
 import { locale } from '@shared/locale'
-import { unlisted } from '@shared/hand-offs'
+import { subagentModelName, unlisted, type RunningWorker } from '@shared/hand-offs'
+import { formatCost, totalUsage } from '@shared/usage-display'
+import { chatWait } from '@shared/waiting'
+import { Button } from '@/components/ui/button'
 
 /** How many chats the top level shows. */
 const TOP_LEVEL_CHATS = 5
@@ -283,28 +286,147 @@ export function LinkedFromPage({ query, close }: PageProps) {
   )
 }
 
-/** Chats with a reply or a summary running. */
+/** How often the Running page asks for its workers again while it's open: their time and cost move. */
+const WORKERS_EVERY_MS = 1000
+
+/**
+ * Running… (⌘K): the workers running now in any reply (hand_off's and Claude Code's subagents), each
+ * with its model, state, time, cost and Stop; then chats with a reply running, which say what
+ * they're doing or waiting on (a background command, a worker); then chats waiting on something
+ * outside (a merge, another chat, a timer). ⌘⌫ stops the highlighted worker, as its Stop does.
+ */
 export function RunningPage({ query, close }: PageProps) {
   const chats = useStore((s) => s.chats)
   const statuses = useStore((s) => s.statuses)
+  const merges = useStore((s) => s.merges)
+  const carryOns = useStore((s) => s.carryOns)
   const openChat = useStore((s) => s.openChat)
+  const [workers, setWorkers] = useState<RunningWorker[]>([])
+  useEffect(() => {
+    let gone = false
+    const load = (): void =>
+      void api.messages.runningWorkers().then(
+        (list) => gone || setWorkers(list),
+        () => {},
+      )
+    load()
+    const timer = setInterval(load, WORKERS_EVERY_MS)
+    return () => {
+      gone = true
+      clearInterval(timer)
+    }
+  }, [])
+  const titles = new Map(chats.map((c) => [c.id, c.title]))
+  const stop = (w: RunningWorker): void => reportErrors(api.messages.stopSubagent(w.chatId, w.toolCallId))
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent): void => {
+      if (e.key !== 'Backspace' || !e.metaKey || e.altKey || e.shiftKey || query.trim()) return
+      const value = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value') ?? ''
+      const worker = workers.find((w) => value === `worker:${w.chatId}:${w.toolCallId}`)
+      if (!worker?.subagent.stoppable) return
+      e.preventDefault()
+      e.stopPropagation()
+      stop(worker)
+    }
+    window.addEventListener('keydown', onKeyDown, true)
+    return () => window.removeEventListener('keydown', onKeyDown, true)
+  })
+  const shownWorkers = fuzzySort(workers, query, (w) => `${w.task} ${titles.get(w.chatId) ?? ''}`)
   const running = fuzzySort(
     chats.filter((c) => isBusy(statuses[c.id])),
     query,
     (c) => c.title,
   )
-  if (running.length === 0) return null
+  const waiting = fuzzySort(
+    chats.filter((c) => !isBusy(statuses[c.id]) && chatWait(c.id, merges, carryOns)),
+    query,
+    (c) => c.title,
+  )
+  const row = (c: (typeof chats)[number]) => (
+    <ChatItem
+      key={c.id}
+      chat={{ ...c, snippet: null, bookmarked: c.pinned !== null }}
+      query={query}
+      onSelect={() => close(() => void openChat(c.id))}
+    />
+  )
   return (
-    <CommandGroup heading="Running chats">
-      {running.map((c) => (
-        <ChatItem
-          key={c.id}
-          chat={{ ...c, snippet: null, bookmarked: c.pinned !== null }}
-          query={query}
-          onSelect={() => close(() => void openChat(c.id))}
-        />
-      ))}
-    </CommandGroup>
+    <>
+      {shownWorkers.length > 0 && (
+        <CommandGroup heading="Workers">
+          {shownWorkers.map((w) => (
+            <WorkerItem
+              key={`${w.chatId}:${w.toolCallId}`}
+              worker={w}
+              chatTitle={titles.get(w.chatId)}
+              query={query}
+              onSelect={() => close(() => void openChat(w.chatId))}
+              onStop={() => stop(w)}
+            />
+          ))}
+        </CommandGroup>
+      )}
+      {running.length > 0 && <CommandGroup heading="Running chats">{running.map(row)}</CommandGroup>}
+      {waiting.length > 0 && <CommandGroup heading="Waiting">{waiting.map(row)}</CommandGroup>}
+    </>
+  )
+}
+
+const WORKER_STATE = { queued: 'Waiting its turn', running: 'Running' } as const
+
+/** A running worker's row: what it's doing and in which chat, its model, time, cost, and Stop. */
+function WorkerItem({
+  worker,
+  chatTitle,
+  query,
+  onSelect,
+  onStop,
+}: {
+  worker: RunningWorker
+  chatTitle: string | undefined
+  query: string
+  onSelect: () => void
+  onStop: () => void
+}) {
+  const [stopping, setStopping] = useState(false)
+  const sub = worker.subagent
+  const model = sub.model && subagentModelName(sub.model)
+  // A worker on your keys has a price; Claude Code's subagents only count tokens.
+  const cost = sub.usage ? totalUsage([sub.usage]).cost : null
+  const state = sub.state === 'queued' ? WORKER_STATE.queued : WORKER_STATE.running
+  const meta = [model, cost !== null ? formatCost(cost) : null, state].filter(Boolean).join(' · ')
+  return (
+    <CommandItem value={`worker:${worker.chatId}:${worker.toolCallId}`} onSelect={onSelect}>
+      <BotIcon />
+      <div className="min-w-0 flex-1">
+        <div className="truncate">
+          <Matched text={worker.task} query={query} />
+        </div>
+        <div className="truncate text-xs text-muted-foreground">
+          {sub.progress ?? (chatTitle ? `In “${chatTitle}”` : 'In a chat')}
+        </div>
+      </div>
+      {sub.state !== 'queued' && sub.startedAt !== undefined && (
+        <RunningTime since={sub.startedAt} className="text-xs" />
+      )}
+      <span className="max-w-48 truncate text-xs text-muted-foreground tabular-nums">{meta}</span>
+      {sub.stoppable && (
+        <Button
+          size="xs"
+          variant="ghost"
+          disabled={stopping}
+          title="Stop this worker; the reply carries on without it (⌘⌫)"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={(e) => {
+            e.stopPropagation()
+            setStopping(true)
+            onStop()
+          }}
+        >
+          {stopping ? 'Stopping…' : 'Stop'}
+        </Button>
+      )}
+    </CommandItem>
   )
 }
 

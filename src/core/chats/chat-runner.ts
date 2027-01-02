@@ -87,7 +87,14 @@ import {
   type WorkerEnd,
 } from '../ai/tools/hand-off'
 import { CHAT_TOOLS, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
-import { HAND_OFF_TOOL, isWorker, isWorkerCall, WORKER_CHAT_IS_READ_ONLY } from '@shared/hand-offs'
+import {
+  HAND_OFF_TOOL,
+  isWorker,
+  isWorkerCall,
+  runningHandOffs,
+  WORKER_CHAT_IS_READ_ONLY,
+  type RunningWorker,
+} from '@shared/hand-offs'
 import { pickSmallModel } from '@shared/model-picks'
 import { textParts } from '@shared/message-parts'
 import type { NamedModel } from '@shared/named-model'
@@ -663,6 +670,19 @@ export class ChatRunner {
       this.runs.delete(chatId)
       this.deps.statuses.set(chatId, null)
     }
+  }
+
+  /**
+   * The workers running now in every reply still streaming (⌘K's Running page): ours and the
+   * harnesses' own subagents, by the chat whose reply started them. A worker's own run isn't
+   * listed apart: it's its parent's row.
+   */
+  runningWorkers(): RunningWorker[] {
+    return [...this.runs].flatMap(([chatId, run]) =>
+      run.worker
+        ? []
+        : run.replies.flatMap((reply) => runningHandOffs(reply.parts.parts).map((w) => ({ chatId, ...w }))),
+    )
   }
 
   /** Fills in the replies still streaming, so a chat opened mid-reply shows them so far. */

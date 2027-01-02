@@ -2342,9 +2342,13 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
 ## hand_off to Claude Code or Codex (2 January 2027)
 
 - **`hand_off` to and from Claude Code and Codex** (step 2 of ROADMAP's "Agents that hand off
-  work", its first half; the Running page in ⌘K is the rest). A worker can run on Claude Code or
+  work", now gone from it, with the Running page below). A worker can run on Claude Code or
   Codex, in a worktree of its own when it edits, with a mode no wider than its parent's and no
   subagents of its own; at most 2 of a reply's 4 at once (Settings → Tools). A chat on Claude Code
   or Codex hands off too: its workers run in the background, and the reply stays open and carries
   on in the same session with their answers. Start the chat and be woken (`then: "wake"`) was cut
-  for start_chat's `tellMeWhenDone`. A plan review found thirteen holes first (DECISIONS.md).
+  for start_chat's `tellMeWhenDone`. A plan review found thirteen holes first (DECISIONS.md). #657
+- **⌘K's Running page** (the rest of step 2). Running chats… became Running…: the workers running
+  in any reply (hand_off's and Claude Code's subagents) with model, state, time, cost and Stop,
+  then chats replying (saying what they wait on: a background command, a worker), then chats
+  waiting on a merge, another chat or a timer.

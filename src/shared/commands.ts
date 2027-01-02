@@ -130,7 +130,10 @@ export interface CommandContext {
   chatAbove: string | null
   /** The newest chat with a reply you haven't seen, apart from this one. */
   nextUnreadChatId: string | null
-  /** How many chats have a reply or a summary running. */
+  /**
+   * How many chats have a reply or a summary running, or wait on something outside (a merge,
+   * another chat, a timer): the Running page's.
+   */
   runningChats: number
   /** The chat you deleted last in this session, while it can still come back. */
   deletedChat: Chat | null
@@ -504,8 +507,9 @@ export const COMMANDS = [
   },
   {
     id: 'running-chats',
-    title: 'Running chats…',
-    label: (ctx) => `Running chats (${ctx.runningChats})…`,
+    title: 'Running…',
+    label: (ctx) => `Running (${ctx.runningChats})…`,
+    aliases: ['running chats', 'workers', 'background', 'waiting'],
     runsIn: 'window',
     when: (ctx) => ctx.runningChats > 0,
     why: () => 'nothing running',
