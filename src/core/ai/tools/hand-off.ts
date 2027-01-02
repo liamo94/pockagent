@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { HAND_OFF_TOOL, type HandOffCaps } from '@shared/hand-offs'
+import { HAND_OFF_CAPS, HAND_OFF_TOOL, type HandOffCaps } from '@shared/hand-offs'
 import { parseReply, fitsSchema, readSchema } from '@shared/structured'
 import type { JsonSchema, MessagePart } from '@shared/types'
 import { defineTool, type Tool, type ToolContext } from './tool'
@@ -29,6 +29,8 @@ export interface WorkerEnd {
   status: 'complete' | 'stopped' | 'error'
   /** Its final step's words: its answer. */
   text: string
+  /** Where it worked, when that was a copy of the folder of its own (Claude Code or Codex): told after its answer. */
+  where?: string
   /** Why it failed. */
   error?: string
   /** It reached its step limit before it finished, and ended with what it had. */
@@ -43,7 +45,7 @@ export interface WorkerRunner {
    * The model the call's `model` picks, checked (start_chat's pickNamedModel), or the default worker
    * model. Picked once a call, when its card asks or it first runs: the same for the rest of it.
    */
-  pickModel(ask: HandOffInput): Promise<{ name: string }>
+  pickModel(ask: HandOffInput): Promise<{ name: string; heavy?: boolean }>
   /**
    * What the card says when the call asks every time, as start_chat's does on another model with
    * Settings → Tools' Ask before another model on; false when it doesn't.
@@ -63,6 +65,8 @@ export interface WorkerRunner {
 export interface ReplyLane {
   started: number
   running: number
+  /** Of `running`, those on Claude Code or Codex (HandOffCaps.harness). */
+  heavy: number
 }
 
 /**
@@ -73,7 +77,7 @@ export interface ReplyLane {
  */
 export class HandOffGate {
   private running = 0
-  private waiting: { lane: ReplyLane; go: () => void }[] = []
+  private waiting: { lane: ReplyLane; heavy: boolean; go: () => void }[] = []
   /** The Mac is asleep: nobody new starts, as a worker's requests would be cut off. */
   private paused = false
 
@@ -81,7 +85,7 @@ export class HandOffGate {
 
   /** A reply's lane: `started` of its hand-offs ran before (a Retry, or carrying on after sleep). */
   lane(started = 0): ReplyLane {
-    return { started, running: 0 }
+    return { started, running: 0, heavy: 0 }
   }
 
   /**
@@ -103,11 +107,17 @@ export class HandOffGate {
     return this.running
   }
 
+  /** Whether the reply may hand off one more, before its count of 20 (`enter` throws past it). */
+  hasRoom(lane: ReplyLane): boolean {
+    return lane.started < this.caps().perReply
+  }
+
   /**
    * Resolves to `release` once the worker may start, calling `onWait` first if it has to wait.
-   * Throws past the reply's cap, and when stopped while it waits.
+   * `heavy`: it runs on Claude Code or Codex, of which a reply runs fewer at once. Throws past the
+   * reply's cap, and when stopped while it waits.
    */
-  async enter(lane: ReplyLane, signal: AbortSignal, onWait?: () => void): Promise<() => void> {
+  async enter(lane: ReplyLane, signal: AbortSignal, onWait?: () => void, heavy = false): Promise<() => void> {
     const { perReply } = this.caps()
     if (lane.started >= perReply) {
       throw new Error(
@@ -116,15 +126,16 @@ export class HandOffGate {
     }
     if (signal.aborted) throw new Error('Stopped before it started.')
     lane.started++
-    if (this.fits(lane)) this.take(lane)
+    if (this.fits(lane, heavy)) this.take(lane, heavy)
     else {
       onWait?.()
       await new Promise<void>((resolve, reject) => {
         const waiter = {
           lane,
+          heavy,
           go: () => {
             signal.removeEventListener('abort', stop)
-            this.take(lane)
+            this.take(lane, heavy)
             resolve()
           },
         }
@@ -142,25 +153,28 @@ export class HandOffGate {
       if (released) return
       released = true
       lane.running--
+      if (heavy) lane.heavy--
       this.running--
       this.next()
     }
   }
 
-  private fits(lane: ReplyLane): boolean {
-    const { atOnce, app } = this.caps()
+  private fits(lane: ReplyLane, heavy: boolean): boolean {
+    const { atOnce, app, harness } = this.caps()
+    if (heavy && lane.heavy >= (harness ?? HAND_OFF_CAPS.harness)) return false
     return !this.paused && lane.running < atOnce && this.running < app
   }
 
-  private take(lane: ReplyLane): void {
+  private take(lane: ReplyLane, heavy: boolean): void {
     lane.running++
+    if (heavy) lane.heavy++
     this.running++
   }
 
   /** Lets in whoever waits and now fits, first come first. */
   private next(): void {
     for (const waiter of [...this.waiting]) {
-      if (!this.fits(waiter.lane)) continue
+      if (!this.fits(waiter.lane, waiter.heavy)) continue
       this.waiting = this.waiting.filter((w) => w !== waiter)
       waiter.go()
     }
@@ -180,6 +194,20 @@ export function finalText(parts: MessagePart[]): string {
 
 /** What the model hears back from a worker that ended. Throws for one that failed. */
 export function answerOf(end: WorkerEnd, schema: JsonSchema | undefined): unknown {
+  if (end.where && end.status === 'error') {
+    try {
+      words(end, schema)
+    } catch (error) {
+      throw new Error(`${(error as Error).message}\n\n${end.where}`, { cause: error })
+    }
+  }
+  const answer = words(end, schema)
+  if (!end.where) return answer
+  // Where its changes are goes after the words, or beside a shaped answer.
+  return typeof answer === 'string' ? `${answer}\n\n${end.where}` : { answer, where: end.where }
+}
+
+function words(end: WorkerEnd, schema: JsonSchema | undefined): unknown {
   const had = end.text ? ` What it had written:\n\n${end.text}` : ''
   if (end.status === 'error') throw new Error(`The worker failed: ${end.error ?? 'it didn’t say why'}.${had}`)
   if (end.status === 'stopped' && end.slept)
@@ -192,9 +220,102 @@ export function answerOf(end: WorkerEnd, schema: JsonSchema | undefined): unknow
   return { answer: end.text, note: 'The answer doesn’t fit answerShape.' }
 }
 
-/** The tool, for one reply: `lane` counts its hand-offs. */
-export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers: WorkerRunner }): Tool {
-  const { gate, lane, workers } = deps
+/**
+ * A reply's workers that run in the background (a parent on Claude Code or Codex): the call answers
+ * at once, and each answer waits here for the reply's next turn, which the runner starts with
+ * them. The reply stays open while any runs. Stopped with the reply (`signal`), not with the call,
+ * whose own signal ends once it answers.
+ */
+export class HandOffInbox {
+  private readonly running = new Map<string, string>()
+  private ready: string[] = []
+  private readonly pokes = new Set<() => void>()
+
+  constructor(readonly signal: AbortSignal) {}
+
+  /** `job` is the worker's run, to the answer the model hears (answerOf), or why it failed. */
+  add(toolCallId: string, task: string, job: Promise<unknown>): void {
+    this.running.set(toolCallId, task)
+    const named = `“${oneLine(task) || 'a task'}”`
+    void job
+      .then(
+        (answer) =>
+          `The worker for ${named} answered:\n\n${typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2)}`,
+        (error: unknown) =>
+          `The worker for ${named} didn’t finish: ${error instanceof Error ? error.message : String(error)}`,
+      )
+      .then((said) => {
+        this.running.delete(toolCallId)
+        this.ready.push(said)
+        this.poke()
+      })
+  }
+
+  /** How many still run (or wait their turn). */
+  get pending(): number {
+    return this.running.size
+  }
+
+  /** Whether an answer waits for the next turn. */
+  get hasAnswers(): boolean {
+    return this.ready.length > 0
+  }
+
+  /** The tasks of those still running, for the chat's Waiting line. */
+  get waitingOn(): string[] {
+    return [...this.running.values()]
+  }
+
+  /**
+   * The answers that came in, as the next turn's message, and taken; null when none has. Marked as
+   * pockagent's, so the model doesn't take them for the user's words.
+   */
+  take(): string | null {
+    if (this.ready.length === 0) return null
+    const answers = this.ready.splice(0)
+    const still = this.waitingOn
+    const rest = still.length
+      ? `\n\n${still.length === 1 ? 'One worker is' : `${still.length} workers are`} still running (${still.map((t) => `“${oneLine(t) || 'a task'}”`).join(', ')}): ${still.length === 1 ? 'its answer comes' : 'their answers come'} the same way.`
+      : ''
+    return `(From pockagent, not the user: answers from the workers you handed off to.)\n\n${answers.join('\n\n---\n\n')}${rest}`
+  }
+
+  /** Wakes whoever waits (`next`): an answer came, or something else they wait on did. */
+  poke(): void {
+    for (const poke of [...this.pokes]) poke()
+  }
+
+  /** Resolves at the next `poke`, or once `signal` ends. */
+  next(signal: AbortSignal): Promise<void> {
+    return new Promise((resolve) => {
+      const done = (): void => {
+        this.pokes.delete(done)
+        signal.removeEventListener('abort', done)
+        resolve()
+      }
+      if (signal.aborted) return resolve()
+      this.pokes.add(done)
+      signal.addEventListener('abort', done, { once: true })
+    })
+  }
+}
+
+/** What a parent in the background hears at once from hand_off: that it started, and to end its turn. */
+export const startedNote = (model: string, task: string): string =>
+  `Started a worker on ${model} for “${oneLine(task) || 'a task'}”. Its answer comes to you in a message from pockagent when it’s done: carry on with something else, or end your turn, rather than wait or check on it. This reply stays open until every worker has answered.`
+
+/**
+ * The tool, for one reply: `lane` counts its hand-offs. With `inbox` (a parent on Claude Code or
+ * Codex, whose call can't wait long), each worker runs in the background and the call answers at
+ * once.
+ */
+export function handOffTool(deps: {
+  gate: HandOffGate
+  lane: ReplyLane
+  workers: WorkerRunner
+  inbox?: HandOffInbox
+}): Tool {
+  const { gate, lane, workers, inbox } = deps
   return defineTool({
     name: HAND_OFF_TOOL,
     description:
@@ -206,7 +327,10 @@ export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers:
       'ask you anything, so write `brief` as everything it needs: the goal, what you know already, what to ' +
       'return and how long. It doesn’t see this chat’s attachments either: put what it needs from them in the ' +
       'brief. `task` is a few words for the row the user sees. It runs on a cheaper model unless ' +
-      'the user named one for the work: put that in `model`, as they said it. A worker can’t hand off in turn.',
+      'the user named one for the work: put that in `model`, as they said it ("Claude Code", "Codex", "Sonnet"). ' +
+      'A worker on Claude Code or Codex works in a copy of the folder of its own (a git worktree), so workers at ' +
+      'once never change the same files, and its answer says where its changes are. A worker can’t hand off in ' +
+      'turn. For work whose answer this reply doesn’t need, start a chat instead, if you can.',
     forPeople: { title: 'Hand off', about: 'Hands work to a worker with a context of its own, and gets its answer' },
     inputSchema: z.object({
       task: z
@@ -242,25 +366,40 @@ export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers:
       }
       // Its model and the spending limit, before it takes a place, and the limit again once it has
       // one: others may have spent while it waited.
-      await workers.pickModel(input)
+      const picked = await workers.pickModel(input)
       await workers.mayStart(input)
-      const release = await gate.enter(lane, context.signal, () => {
-        if (context.toolCallId) workers.queued(context.toolCallId)
-      })
-      let end: WorkerEnd
-      try {
-        await workers.mayStart(input)
-        end = await workers.run(input, schema, context)
-      } catch (error) {
-        if (context.toolCallId) workers.ended(context.toolCallId, context.signal.aborted ? 'stopped' : 'failed')
-        release()
-        throw error
+      // A harness's call whose ID couldn't be found still runs, under an ID of its own.
+      const toolCallId = context.toolCallId ?? (inbox ? `hand_off-${Date.now()}-${lane.started}` : undefined)
+      const work = async (signal: AbortSignal): Promise<unknown> => {
+        const release = await gate.enter(
+          lane,
+          signal,
+          () => {
+            if (toolCallId) workers.queued(toolCallId)
+          },
+          !!picked.heavy,
+        )
+        let end: WorkerEnd
+        try {
+          await workers.mayStart(input)
+          end = await workers.run(input, schema, { ...context, signal, ...(toolCallId && { toolCallId }) })
+        } catch (error) {
+          if (toolCallId) workers.ended(toolCallId, signal.aborted ? 'stopped' : 'failed')
+          release()
+          throw error
+        }
+        try {
+          return answerOf(end, schema)
+        } finally {
+          release()
+        }
       }
-      try {
-        return answerOf(end, schema)
-      } finally {
-        release()
-      }
+      if (!inbox) return work(context.signal)
+      // In the background: what would refuse it later refuses it now, before it's said to have started.
+      if (!gate.hasRoom(lane)) await gate.enter(lane, inbox.signal)
+      if (inbox.signal.aborted) throw new Error('Stopped before it started.')
+      inbox.add(toolCallId!, input.task, work(inbox.signal))
+      return startedNote(picked.name, input.task)
     },
   })
 }

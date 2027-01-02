@@ -305,3 +305,40 @@ describe('making a chat’s worktree when it’s first needed (15.1)', () => {
     )
   })
 })
+
+describe('a worker’s copy (hand_off)', () => {
+  const branches = (root: string): string =>
+    execFileSync('git', ['branch', '--list', 'pockagent/*'], { cwd: root, encoding: 'utf8' })
+  const log = (top: string): string[] =>
+    execFileSync('git', ['log', '--format=%s'], { cwd: top, encoding: 'utf8' }).trim().split('\n')
+
+  it('starts from the folder’s changes, committed apart, and goes, branch and all, if it changed nothing', async () => {
+    const root = repo()
+    writeFileSync(join(root, 'app', 'a.txt'), 'parent’s edit')
+    writeFileSync(join(root, 'app', 'new.txt'), 'new file')
+    const worktrees = store()
+    const { tree, base } = await worktrees.copyForWorker(join(root, 'app'), 'abcdef12-3456')
+    expect(readFileSync(join(tree.path, 'a.txt'), 'utf8')).toBe('parent’s edit')
+    expect(readFileSync(join(tree.path, 'new.txt'), 'utf8')).toBe('new file')
+    expect(log(tree.top)[0]).toBe('pockagent: changes not committed yet when the worker started')
+    // The folder itself is as it was.
+    expect(execFileSync('git', ['status', '--porcelain'], { cwd: root, encoding: 'utf8' })).toContain('a.txt')
+    expect(await worktrees.settleCopy(tree, base, 'Worker: look')).toEqual({ removed: true })
+    expect(existsSync(tree.top)).toBe(false)
+    expect(branches(root)).toBe('')
+  })
+
+  it('keeps one it changed, with what it left committed on its branch', async () => {
+    const root = repo()
+    const worktrees = store()
+    const { tree, base } = await worktrees.copyForWorker(root, 'abcdef12-3456')
+    writeFileSync(join(tree.path, 'app', 'a.txt'), 'fixed')
+    const settled = await worktrees.settleCopy(tree, base, 'Worker: fix it')
+    expect(settled).toMatchObject({ commits: 1, committedLeft: true })
+    expect('stat' in settled && settled.stat).toContain('app/a.txt')
+    expect(log(tree.top)[0]).toBe('Worker: fix it')
+    expect(branches(root)).toContain('pockagent/abcdef12')
+    // The folder has none of it.
+    expect(readFileSync(join(root, 'app', 'a.txt'), 'utf8')).toBe('one')
+  })
+})

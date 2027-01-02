@@ -69,6 +69,21 @@ describe('serveOurTools (15.12)', () => {
     return { server: server!, auth: { authorization: `Bearer ${server!.token}` } }
   }
 
+  it('passes a tool the ID Codex gave its call, as hand_off reports on that call’s row', async () => {
+    const ids: (string | undefined)[] = []
+    const who = defineTool({
+      name: 'who',
+      description: 'Says its call.',
+      inputSchema: z.object({}),
+      needsApproval: false,
+      execute: async (_input: object, { toolCallId }) => (ids.push(toolCallId), 'ok'),
+    })
+    const { server, auth } = await start([who])
+    const params = { name: 'who', arguments: {}, _meta: { callId: 'exec-7' } }
+    await post(server, { jsonrpc: '2.0', id: 1, method: 'tools/call', params }, auth)
+    expect(ids).toEqual(['exec-7'])
+  })
+
   it('lists and runs our tools for a request with the token, and refuses any other', async () => {
     const asked: { tool: string; input: unknown; callId: string }[] = []
     const { server, auth } = await start([echo], async ({ tool, input, callId }) => {

@@ -159,7 +159,7 @@ function setup(
     onStatusesChanged: () => {},
     tools,
     approve: approvals.approve,
-    handOffs: new HandOffGate(() => ({ atOnce: 4, perReply: 20, app: 8, ...options.caps })),
+    handOffs: new HandOffGate(() => ({ atOnce: 4, harness: 2, perReply: 20, app: 8, ...options.caps })),
     ...(options.spending && { spending: { stops: options.spending } }),
   })
   return { store, service, approvals, unseen }

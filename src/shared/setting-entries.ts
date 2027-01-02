@@ -171,6 +171,12 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     section: 'Tools',
     words: ['hand off', 'subagents', 'at once', 'parallel', 'caps', 'limit', 'how many'],
   },
+  {
+    kind: 'jump',
+    label: 'Claude Code or Codex workers',
+    section: 'Tools',
+    words: ['hand off', 'subagents', 'harness', 'worktree', 'at once', 'caps', 'limit', 'how many'],
+  },
   { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },
   {
     kind: 'jump',

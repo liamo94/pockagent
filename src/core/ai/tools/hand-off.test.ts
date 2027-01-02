@@ -53,6 +53,29 @@ describe('HandOffGate', () => {
     expect(order).toEqual(['third', 'fourth'])
   })
 
+  it('runs at most so many Claude Code or Codex workers at once in a reply, while others still start', async () => {
+    const gate = gateWith({ atOnce: 4, harness: 2 })
+    const lane = gate.lane()
+    const signal = new AbortController().signal
+    const first = await gate.enter(lane, signal, undefined, true)
+    await gate.enter(lane, signal, undefined, true)
+    let third = false
+    let waited = 0
+    const heavy = gate.enter(lane, signal, () => waited++, true).then((release) => ((third = true), release))
+    // A worker on a model on your keys isn't held up behind it.
+    const light = await gate.enter(lane, signal)
+    await settle()
+    expect([third, waited, lane.running, lane.heavy]).toEqual([false, 1, 3, 2])
+    // A key worker ending frees no harness place.
+    light()
+    await settle()
+    expect(third).toBe(false)
+    first()
+    ;(await heavy)()
+    expect(third).toBe(true)
+    expect(lane.heavy).toBe(1)
+  })
+
   it('holds every reply to the cap across the app', async () => {
     const gate = gateWith({ atOnce: 4, app: 2 })
     const signal = new AbortController().signal

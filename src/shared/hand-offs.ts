@@ -15,9 +15,13 @@ export const HAND_OFF_TOOLS: ReadonlySet<string> = new Set(['Agent', 'Task'])
 export const HAND_OFF_TOOL = 'hand_off'
 
 export const isHandOff = (part: ToolPart): boolean =>
-  part.harness
-    ? HAND_OFF_TOOLS.has(part.toolName) || part.subagent !== undefined
-    : part.toolName === HAND_OFF_TOOL && !part.provider
+  isWorkerCall(part) || (!!part.harness && (HAND_OFF_TOOLS.has(part.toolName) || part.subagent !== undefined))
+
+/**
+ * pockagent's own hand_off, whose worker is a hidden chat: in a reply on your keys, or in Claude
+ * Code's or Codex's, which call it as one of ours (its row is then the harness's call).
+ */
+export const isWorkerCall = (part: ToolPart): boolean => part.toolName === HAND_OFF_TOOL && !part.provider
 
 /** A worker a reply handed off to: a real chat, kept out of the chat list and search. */
 export const isWorker = (chat: Pick<Chat, 'handOff'>): boolean => !!chat.handOff
@@ -28,7 +32,7 @@ export const isWorker = (chat: Pick<Chat, 'handOff'>): boolean => !!chat.handOff
  */
 export const withoutWorkers = (parts: MessagePart[]): MessagePart[] =>
   parts.map((p) => {
-    if (p.type !== 'tool' || !p.subagent || p.harness) return p
+    if (p.type !== 'tool' || !p.subagent || !isWorkerCall(p)) return p
     const subagent = { ...p.subagent }
     delete subagent.chatId
     delete subagent.usage
@@ -47,15 +51,21 @@ export const unlisted = (chat: Pick<Chat, 'temporary' | 'handOff'>): boolean => 
 
 /**
  * How many workers may run (agreed with Liam, 1 January 2027): at once in one reply, the rest
- * waiting their turn; in one reply in all; and at once across the app, the rest waiting.
+ * waiting their turn, and at most 2 of those on Claude Code or Codex; in one reply in all; and at
+ * once across the app, the rest waiting.
  */
 export interface HandOffCaps {
   atOnce: number
+  /**
+   * Of a reply's `atOnce`, how many may be Claude Code or Codex, the heavy ones: each is a program
+   * of its own and a copy of the folder. The rest wait their turn.
+   */
+  harness: number
   perReply: number
   app: number
 }
 
-export const HAND_OFF_CAPS: HandOffCaps = { atOnce: 4, perReply: 20, app: 8 }
+export const HAND_OFF_CAPS: HandOffCaps = { atOnce: 4, harness: 2, perReply: 20, app: 8 }
 
 /**
  * Which of a reply's tool calls fold under a hand-off in the same reply: `under` has each
@@ -86,7 +96,7 @@ export function handOffTree(
 export const chatUsages = (messages: Pick<Message, 'usage' | 'parts'>[]): (TokenUsage | null)[] =>
   messages.flatMap((m) => [
     m.usage,
-    ...m.parts.flatMap((p) => (p.type === 'tool' && !p.harness && p.subagent?.usage ? [p.subagent.usage] : [])),
+    ...m.parts.flatMap((p) => (p.type === 'tool' && isWorkerCall(p) && p.subagent?.usage ? [p.subagent.usage] : [])),
   ])
 
 /** "Sonnet 5.5" for `claude-sonnet-5-5`, "Haiku 4.5" for `claude-haiku-4-5-20251001`; else as it is. */

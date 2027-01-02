@@ -4,6 +4,23 @@ Changes in the AI world that touched this repo: SDK upgrades, provider changes, 
 features, and things we learned the hard way. Newest first. Each entry says what changed, what
 we did about it, and where. When a concept page goes out of date, fix it and log it here.
 
+## 2027-01-02: our tools' call IDs in Claude Code, and its subagents off for workers
+
+hand_off to and from Claude Code and Codex (Agent SDK 0.3.354, Claude Code 2.1.352, Codex 0.179):
+
+- **A tool handler doesn't get its call's ID.** The Agent SDK's `tool()` handler receives the input
+  and an `extra` that, in this version, carries no call ID we could rely on; a worker's row needs
+  it. The PreToolUse hook does get `tool_use_id`, and it runs before the call, so `CallIds` in
+  `harness/claude-code/cli.ts` notes it there and the handler takes it by tool and input. Claude
+  Code's binary has a `claudecode/toolUseId` key for MCP requests' `_meta`; the handler uses it
+  first when it's there. Codex's app-server sends `_meta.callId` on each call already.
+- **Turning a harness's own subagents off:** Claude Code's `Agent` (and its task tools) go in
+  `disallowedTools`; Codex takes `features.multi_agent = false` in its config. A worker started by
+  hand_off gets both, so the tree stays one level deep.
+- **Still to check against a real run** in the harness check: whether Claude Code times out a call
+  to our tools that takes minutes (why a harness parent's hand_off answers at once), and whether
+  `claudecode/toolUseId` reaches SDK MCP servers.
+
 ## 2027-01-01: Claude Code's subagents, from its task messages
 
 Folding Claude Code's subagents under their call (Agent SDK 0.3.354, Claude Code 2.1.352) leans on

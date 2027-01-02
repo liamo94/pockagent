@@ -4082,6 +4082,60 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             worker let go after Stop that goes on to spend shows it in Usage but not in its row or
             the chat's header; a real provider run (checked with Mock's `hand-off` scenario and
             scripted models).
+        - **hand_off to Claude Code or Codex** (2 January 2027, step 2 of Agents that hand off
+          work, first of two PRs; the Running page in ⌘K is the second). hand_off can start a worker
+          on Claude Code or Codex (name it in `model`), and a chat on Claude Code or Codex at work
+          in a folder gets hand_off too (`handsOff` in `core/chats/chat-runner.ts`).
+          - **A worker that edits gets a copy of its own** (`Worktrees.copyForWorker`): a fork of
+            the parent's worktree, or of the folder when the parent works in the folder itself,
+            with what wasn't committed yet committed on the copy's branch first, so the worker
+            starts where the parent is. Two workers at once never change the same files. When it
+            ends, a copy with no change is removed with its branch; otherwise what it left is
+            committed ("Worker: <task>") and its answer ends with where the copy is, its commits'
+            diffstat and the `git cherry-pick` that brings them in (`settleCopy`). The parent
+            decides what to take. A copy is tidied with its parent: a worker counts as done when
+            its parent is (`doneWhen` in `worktree-tidy.ts`). Outside git it works in the folder,
+            asking first. `git worktree add` took 0.13–0.25 s on this repo (1,157 files); a fork
+            runs no set-up, so a copy has no `node_modules` (a worker that needs them installs
+            them, as a fresh worktree does).
+          - **Never wider than its parent.** Its mode is the narrower of its own and the parent
+            reply's as it is now (Plan < Ask < Claude Code's own < Edits < Full access); from a
+            parent on keys, whose tools change no files, that's Ask. Its cards show in the parent
+            as a keys worker's do. It has no subagents of its own: Claude Code's Agent tool and
+            Codex's `multi_agent` are off for it (`HarnessWork.noSubagents`), so the tree stays one
+            level deep.
+          - **At most 2 at once in a reply** are Claude Code or Codex, of its 4 (a process and a
+            worktree each), the rest waiting their turn (`HandOffCaps.harness`, Settings → Tools,
+            beside the others).
+          - **A parent on Claude Code or Codex hands off in the background.** Its tool call
+            can't wait minutes (Claude Code's MCP calls time out, and the reply looks stuck), so
+            the call answers at once that the worker started, and the worker runs on the reply's
+            signal (`HandOffInbox`). When the harness's turn ends with workers still running, the
+            reply stays open, as #648's does for background commands: Waiting on the worker,
+            nothing on the network, left alone by the Mac's sleep (its workers stop; their answers
+            wait for it to wake). Once one answers (waiting a moment for others ending with it),
+            the reply runs its next turn in the same session, with the answers as a message from
+            pockagent and anything you sent meanwhile. Stop stops the workers too; so does the
+            reply ending any other way.
+          - **Its call's ID:** the Agent SDK passes a tool's handler its input but not the call's
+            ID, which the worker's row needs. The PreToolUse hook notes it, and the handler takes
+            it by the input, whatever order its keys are in (`CallIds`); newer Claude Code names it in
+            the request (`_meta["claudecode/toolUseId"]`), used first. Codex sends `_meta.callId`.
+          - **Cut: `then: "wake"`** (end the reply and be woken). start_chat with
+            `tellMeWhenDone` already does that for a whole chat, and the description points there
+            for work the reply doesn't need.
+          - **Plan review** (13 findings, before the held reply was built): the Mac's sleep would
+            have stopped a held reply and carried it on from the start (it's skipped now, with the
+            runner remembering the Mac is asleep); background workers had no signal once the
+            call returned (they use the reply's); the next turn lost the session, its preface and
+            what it had spent; the turn's steps would have clashed with the first's; a worker's
+            answer that read outside text didn't count as outside text for the parent; call IDs
+            compared by raw JSON; workers could start Claude Code's own subagents; unchanged copies
+            were left behind; a refused hand-off said it had started; hand_off offered side by side,
+            in quick answers and in pockagent's conflict fix; a worker's mode judged against the
+            chat's rather than the reply's.
+          - **Not yet:** a real Claude Code or Codex run (checked with scripted harnesses and
+            Mock); a worker's copy set up (`node_modules`); merging a worker's commits for you.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

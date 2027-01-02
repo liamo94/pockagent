@@ -1,3 +1,4 @@
+import { HAND_OFF_TOOLS } from '@shared/hand-offs'
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, mkdtempSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
@@ -284,6 +285,7 @@ function workOptions(
   system: string,
   ours: McpServerConfig | null,
   secrets: ReplySecrets,
+  callIds?: CallIds,
 ): Partial<Options> {
   const append = [
     system,
@@ -297,7 +299,8 @@ function workOptions(
   return {
     cwd: work.folder,
     tools: { type: 'preset', preset: 'claude_code' },
-    disallowedTools: OUTLIVES_REPLY,
+    // A worker (hand_off) starts no subagents of its own: one level deep, inside the caps.
+    disallowedTools: work.noSubagents ? [...OUTLIVES_REPLY, ...HAND_OFF_TOOLS] : OUTLIVES_REPLY,
     // A line on what each subagent is doing, every half minute or so while its conversation
     // changes: a fork of the subagent on its own model, from its prompt cache.
     agentProgressSummaries: true,
@@ -320,6 +323,25 @@ function workOptions(
     canUseTool,
     hooks: {
       PreToolUse: [
+        // Each of our calls' ID, which our server's handler isn't told: hand_off's row is the call.
+        ...(callIds
+          ? [
+              {
+                hooks: [
+                  async (input: unknown) => {
+                    const { tool_name, tool_input, tool_use_id } = input as {
+                      tool_name: string
+                      tool_input: unknown
+                      tool_use_id?: string
+                    }
+                    const own = ourTool(tool_name)
+                    if (own && tool_use_id) callIds.note(own, tool_input, tool_use_id)
+                    return {}
+                  },
+                ],
+              },
+            ]
+          : []),
         // Only editing files (15.9's conflict fix): the rest is refused here, as a hook's no beats
         // any rule of yours that would let it go.
         ...(work.editsOnly ? [{ hooks: [async (input: unknown) => editsOnlyHook(input, work.editsOnly!.files)] }] : []),
@@ -663,6 +685,7 @@ export function ourServer(
   tools: Tool[],
   signal: AbortSignal,
   reply?: { chatId: string; messageId: string },
+  callIds?: CallIds,
 ): McpServerConfig | null {
   const defined = tools.flatMap((tool) =>
     tool.inputSchema instanceof z.ZodObject
@@ -671,9 +694,17 @@ export function ourServer(
             tool.name,
             tool.description,
             tool.inputSchema.shape,
-            async (input) => {
+            async (input, extra) => {
               try {
-                const output = await tool.execute(input, { signal, ...(reply && { reply }) })
+                // Newer Claude Code names the call in the request; else the hook noted it.
+                const named = (extra as { _meta?: Record<string, unknown> } | undefined)?._meta?.[TOOL_USE_ID]
+                if (typeof named === 'string') callIds?.drop(tool.name, named)
+                const toolCallId = typeof named === 'string' ? named : await callIds?.take(tool.name, input)
+                const output = await tool.execute(input, {
+                  signal,
+                  ...(reply && { reply }),
+                  ...(toolCallId && { toolCallId }),
+                })
                 const text = typeof output === 'string' ? output : JSON.stringify(output)
                 return { content: [{ type: 'text' as const, text }] }
               } catch (error) {
@@ -687,6 +718,74 @@ export function ourServer(
       : [],
   )
   return defined.length > 0 ? createSdkMcpServer({ name: OUR_SERVER, tools: defined }) : null
+}
+
+/**
+ * The IDs of our calls, as Claude Code's PreToolUse hook names them, for the handler that runs
+ * them: the SDK passes a tool's handler its input but not its call's ID, and hand_off's worker
+ * reports on that call's row. The hook answers before Claude Code calls the tool, so the ID is
+ * there by then; one that isn't (no hook ran: the reply has no work) waits a moment, then goes
+ * without. Calls to the same tool at once are told apart by their input.
+ */
+export class CallIds {
+  private readonly noted: { tool: string; input: string; id: string }[] = []
+  private readonly waiting: { tool: string; input: string; found: (id: string) => void }[] = []
+
+  note(tool: string, input: unknown, id: string): void {
+    const key = canonical(input)
+    const waiter =
+      this.waiting.find((w) => w.tool === tool && w.input === key) ?? this.waiting.find((w) => w.tool === tool)
+    if (waiter) {
+      this.waiting.splice(this.waiting.indexOf(waiter), 1)
+      return waiter.found(id)
+    }
+    this.noted.push({ tool, input: key, id })
+  }
+
+  /** The ID of a call to `tool` with `input`, noted or noted within `wait` ms; else undefined. */
+  take(tool: string, input: unknown, wait = 2000): Promise<string | undefined> {
+    const key = canonical(input)
+    const at = this.noted.findIndex((n) => n.tool === tool && n.input === key)
+    const same = at === -1 ? this.noted.findIndex((n) => n.tool === tool) : at
+    if (same !== -1) return Promise.resolve(this.noted.splice(same, 1)[0]!.id)
+    return new Promise((resolve) => {
+      const waiter = { tool, input: key, found: (id: string) => (clearTimeout(timer), resolve(id)) }
+      const timer = setTimeout(() => {
+        this.waiting.splice(this.waiting.indexOf(waiter), 1)
+        resolve(undefined)
+      }, wait)
+      this.waiting.push(waiter)
+    })
+  }
+
+  /** Forgets call `id`, which its request named, so a later call to `tool` isn't given it. */
+  drop(tool: string, id: string): void {
+    const at = this.noted.findIndex((n) => n.tool === tool && n.id === id)
+    if (at !== -1) this.noted.splice(at, 1)
+  }
+}
+
+/** Where Claude Code names the call in a request to an MCP tool, when it does. */
+const TOOL_USE_ID = 'claudecode/toolUseId'
+
+/**
+ * A call's input as one string, the same however its keys were ordered: the hook sees the input the
+ * model wrote, the handler the one its schema parsed. One its schema changed (a default filled in)
+ * won't match, and goes by the tool's oldest call instead.
+ */
+function canonical(input: unknown): string {
+  const sorted = (value: unknown): unknown =>
+    Array.isArray(value)
+      ? value.map(sorted)
+      : value && typeof value === 'object'
+        ? Object.fromEntries(
+            Object.entries(value)
+              .filter(([, v]) => v !== undefined)
+              .sort(([a], [b]) => (a < b ? -1 : 1))
+              .map(([k, v]) => [k, sorted(v)]),
+          )
+        : value
+  return JSON.stringify(sorted(input ?? {}))
 }
 
 /** The models your plan offers, from Claude Code itself. Starts `claude` without sending anything. */
@@ -877,7 +976,8 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
     const secrets = new ReplySecrets()
     abortController.signal.addEventListener('abort', () => void secrets.clear(), { once: true })
     const ours = work ? [...(work.tools ?? []), requestSecretTool(secrets)] : (web?.tools ?? [])
-    const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply)
+    const callIds = work ? new CallIds() : undefined
+    const server = ourServer(ours, abortController.signal, work?.reply ?? web?.reply, callIds)
     const canUseTool: CanUseTool = async (asName, input, options) => {
       const { signal, toolUseID, ...asked } = options
       if (!work && asName === 'WebSearch') return { behavior: 'allow', updatedInput: input }
@@ -1083,7 +1183,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(work, trusted, canUseTool, system, server, secrets)),
+        ...(work && workOptions(work, trusted, canUseTool, system, server, secrets, callIds)),
         ...(!work && web && webOptions(web, canUseTool, server)),
       },
     })

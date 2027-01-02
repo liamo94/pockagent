@@ -106,6 +106,18 @@ describe('tidying a done chat’s worktree', () => {
     expect(existsSync(tree.top)).toBe(true)
   })
 
+  it('tidies a worker’s copy (hand_off) once its parent is done, never before', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    const worker = { ...chatWith(tree, null), handOff: 'h1', startedFrom: 'parent' } as Chat
+    const parent = { id: 'parent', title: 'Parent', archivedAt: null } as unknown as Chat
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    parent.archivedAt = NOW - UNDO_GRACE_MS - 1
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+  })
+
   it('keeps one with changes, saying why, and lets Remove take it', async () => {
     const { repo, worktrees } = place()
     const tree = await worktrees.create(repo, 'abcdef12-0000')

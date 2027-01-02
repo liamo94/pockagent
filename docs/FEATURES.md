@@ -870,9 +870,11 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   work to a worker with its own context, a cheaper model or Claude Code or Codex, and gets the
   answer back in the same reply, folded under the call with its cost. Each worker is a hidden chat
   you can open; four run at once in a reply, two of them at most Claude Code or Codex, and the rest
-  wait their turn. Shipped for chats on API keys (`hand_off`): workers on a model on your keys,
-  with the parent's tools and mode, their cards in the parent, caps in Settings → Tools. Still to
-  come: Claude Code and Codex as workers.
+  wait their turn. Shipped (`hand_off`): workers on a model on your keys, with the parent's tools
+  and mode, their cards in the parent, caps in Settings → Tools; workers on Claude Code or Codex,
+  each in a copy of the folder of its own, never in a wider mode than the parent's; and chats on
+  Claude Code or Codex hand off too, their reply staying open for the answers. Still to come: the
+  Running page in ⌘K.
   _Idea: a subagent's fresh context keeps the parent's small, but it knows only the brief it was
   given, so the brief is the whole handover._
 - **Bots** (Later, Liam). Named agents with a job, their own memory, tools and folders, that keep

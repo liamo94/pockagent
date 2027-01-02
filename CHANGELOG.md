@@ -6,6 +6,17 @@ What's new in each version of pockagent, newest first.
 
 ### What works differently
 
+- Workers can now be Claude Code or Codex ("have Claude Code fix the failing test"). Each one that
+  edits works in its own copy of the project (a git worktree on a branch of its own), so two never
+  change the same files, and its answer says which commits it made and how to bring them in. A
+  copy with nothing changed is removed; the rest are tidied like the chat's own worktree when you
+  mark it done (kept while it has commits found nowhere else). A worker
+  never gets more access than the chat that started it: from a chat on your key it asks before
+  each command and edit. At most 2 of a reply's workers run on Claude Code or Codex at once
+  (Settings → Tools).
+- Chats on Claude Code or Codex can hand off work too. The reply stays open while the workers run,
+  saying what it's waiting on, and carries on by itself with their answers, in the same session.
+  Anything you send meanwhile goes in with them. Stop stops the workers too.
 - A chat on your own API key can now hand pieces of work to workers: each gets a brief, works on a
   cheaper model with a context of its own, and sends back its answer, so the pages it reads don't
   fill your chat. Several run at once, each as a "Hand off: …" row with its model, time and cost,

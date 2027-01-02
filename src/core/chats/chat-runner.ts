@@ -47,6 +47,7 @@ import type {
   TurnSnapshot,
   ToolRun,
   ChatWorktree,
+  HarnessMode,
 } from '@shared/types'
 import { TASK_STEPS } from '@shared/types'
 import { TOOL_OUTPUT_KEPT } from '@shared/tool-log'
@@ -77,9 +78,16 @@ import { pastLimitMessage } from '@shared/spending'
 import { runAgent, toSdkTools, type AgentEvent } from '../ai/loop/agent-loop'
 import { askAside, callFor, type RequestsInFlight, type SideAnswer } from '../ai/side-question'
 import { PROMPTS } from '../ai/prompts'
-import { finalText, handOffTool, type HandOffGate, type HandOffInput, type WorkerEnd } from '../ai/tools/hand-off'
+import {
+  finalText,
+  HandOffInbox,
+  handOffTool,
+  type HandOffGate,
+  type HandOffInput,
+  type WorkerEnd,
+} from '../ai/tools/hand-off'
 import { CHAT_TOOLS, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
-import { HAND_OFF_TOOL, isWorker, WORKER_CHAT_IS_READ_ONLY } from '@shared/hand-offs'
+import { HAND_OFF_TOOL, isWorker, isWorkerCall, WORKER_CHAT_IS_READ_ONLY } from '@shared/hand-offs'
 import { pickSmallModel } from '@shared/model-picks'
 import { textParts } from '@shared/message-parts'
 import type { NamedModel } from '@shared/named-model'
@@ -129,7 +137,7 @@ export interface RunnerDeps {
   requestsInFlight?: RequestsInFlight
   providers: Pick<ProviderRegistry, 'languageModel' | 'models' | 'billingUrl' | 'counting' | 'holdsToSchema'> &
     // Missing (in tests) means every model takes tools, none searches, and none is watched for silence.
-    Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice' | 'silence'>>
+    Partial<Pick<ProviderRegistry, 'webSearch' | 'takesTools' | 'searchPrice' | 'silence' | 'name'>>
   settings: SettingsStore
   tools: ToolRegistry
   approve: Approver
@@ -242,6 +250,8 @@ interface WorkerLink {
   asking: number
   /** The Mac's sleep stopped it (12.26). */
   slept?: boolean
+  /** The parent's mode as its reply has it now, for a parent on Claude Code or Codex (hand_off). */
+  parentMode?: () => Promise<Pick<HarnessWork, 'mode' | 'edits'>>
 }
 
 interface Run {
@@ -295,6 +305,11 @@ interface Run {
   switchTo?: SwitchRequest
   /** A worker's run (hand_off), for its parent's reply. */
   worker?: WorkerLink
+  /**
+   * Between turns, held open for its workers' answers (hand_off from Claude Code or Codex): nothing
+   * is on the network, so the Mac's sleep leaves it, and stops only its workers.
+   */
+  holding?: boolean
 }
 
 /** How one reply of a run goes. */
@@ -385,6 +400,21 @@ function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
   return usage
 }
 
+/** How long a reply held open for its workers waits, once one answers, for others ending with it. */
+const HELD_SETTLE_MS = 1500
+
+/** Waits `ms`, or less once `signal` ends. */
+const pause = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve) => {
+    const done = (): void => {
+      clearTimeout(timer)
+      signal.removeEventListener('abort', done)
+      resolve()
+    }
+    const timer = setTimeout(done, ms)
+    signal.addEventListener('abort', done, { once: true })
+  })
+
 /** How long a stopped reply waits for its workers to save before it carries on without them. */
 const WORKER_STOP_WAIT = 2000
 
@@ -409,6 +439,18 @@ const forWorkers = (name: string): boolean =>
   name !== MAKE_IMAGE_TOOL &&
   (!CHAT_TOOLS.includes(name) || name === FIND_CHATS_TOOL || name === READ_CHAT_TOOL)
 
+/** How much a harness's mode lets go, to pick the narrower of two: Plan, Ask, its own, Edits, Full. */
+const modeRank = ({ mode, edits }: Pick<HarnessWork, 'mode' | 'edits'>): number =>
+  mode === 'plan' ? 0 : mode === 'full' ? 4 : edits === 'allow' ? 3 : edits === 'ask' ? 1 : 2
+
+/** The narrower of two modes (a worker's and its parent's, hand_off). */
+function narrower(
+  a: Pick<HarnessWork, 'mode' | 'edits'>,
+  b: Pick<HarnessWork, 'mode' | 'edits'>,
+): Pick<HarnessWork, 'mode' | 'edits'> {
+  return modeRank(b) < modeRank(a) ? b : a
+}
+
 /**
  * Runs one reply for a chat: builds the context, runs the agent loop, and saves what comes back
  * as message parts, streaming each change to the UI. One run per chat at a time, and the chat's
@@ -421,6 +463,10 @@ const GIT_STATUS_MS = 5_000
 
 export class ChatRunner {
   private runs = new Map<string, Run>()
+  /** The Mac is asleep (12.26): a reply held open for its workers starts no turn till it wakes. */
+  private asleep = false
+  /** The inboxes of replies held open for their workers (hand_off), poked when the Mac wakes. */
+  private readonly inboxes = new Set<HandOffInbox>()
   /**
    * Old scans and Office files that couldn't be read again (readOldScans, readOldDocuments), by
    * attachment, so a broken one isn't read again on every send while the app is open.
@@ -503,6 +549,7 @@ export class ChatRunner {
   async stopForSleep(wait = 2000): Promise<string[]> {
     // No worker waiting its turn starts while the Mac sleeps, though one stopped here frees its place.
     this.deps.handOffs?.pause()
+    this.asleep = true
     const stopped: string[] = []
     const workers: [string, Run][] = []
     for (const [chatId, run] of this.runs) {
@@ -510,6 +557,9 @@ export class ChatRunner {
         workers.push([chatId, run])
         continue
       }
+      // Held open between turns for its workers (hand_off): nothing of its own is on the network.
+      // Its workers stop below; their answers wait for the Mac to wake.
+      if (run.holding) continue
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
@@ -542,7 +592,9 @@ export class ChatRunner {
 
   /** The Mac is awake (12.26): workers waiting their turn may start again. */
   woke(): void {
+    this.asleep = false
     this.deps.handOffs?.resume()
+    for (const inbox of this.inboxes) inbox.poke()
   }
 
   /**
@@ -1094,7 +1146,7 @@ export class ChatRunner {
     if (worker) tools = tools.filter((t) => worker.tools.has(t.name) && forWorkers(t.name))
     // hand_off (Agents that hand off work, step 2): a reply on a model on your keys hands pieces of
     // work to workers. Never a worker's own: one level deep.
-    if (!worker && this.handsOff(chat, model, tools.length)) {
+    if (!worker && !working && this.handsOff(chat, model, tools.length, run)) {
       tools.push(
         this.handOffFor(
           chat,
@@ -1104,7 +1156,7 @@ export class ChatRunner {
           () => !!search,
           () => outsideEarlier,
           // A Retry or a carry-on goes on in the same reply: its hand-offs so far count.
-          message.parts.filter((p) => p.type === 'tool' && p.toolName === HAND_OFF_TOOL).length,
+          message.parts.filter((p) => p.type === 'tool' && isWorkerCall(p)).length,
         ),
       )
     }
@@ -1136,7 +1188,7 @@ export class ChatRunner {
         (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName, p.input) : readsOutside(p.toolName, p.input))))
     // A worker's answer brings outside text in if the worker read some (hand_off).
     const workerRead = (p: MessagePart): boolean =>
-      p.type === 'tool' && p.state === 'done' && !p.harness && !!p.subagent?.outside
+      p.type === 'tool' && p.state === 'done' && isWorkerCall(p) && !!p.subagent?.outside
     // A chat this one started and waited on, whose last message pockagent passes on (carry-on.ts),
     // brought outside text in if its reply did: the reply it wakes has read it, as after read_chat.
     const passedOn = (m: Message): boolean => !!m.attachments?.some((a) => a.chat?.outside)
@@ -1206,6 +1258,7 @@ export class ChatRunner {
           !!run.asksFirst,
           run.editsOnly,
           passedOut,
+          worker,
         )
       : { work: null, snapshot: null }
     // What you send while it works goes into its running task, and shows where it went in.
@@ -1228,10 +1281,55 @@ export class ChatRunner {
     }
     // A harness's plain chat with its own search and page reading (12.22), asking per site on the card.
     // And the tools for your chats, in a folder or not.
-    const chatTools = this.harnessChatTools(chat, model, run)
+    // A worker's: only what its parent's reply had (never wider), and none that act on your chats.
+    const chatTools = this.harnessChatTools(chat, model, run).filter(
+      (t) => !worker || (worker.tools.has(t.name) && forWorkers(t.name)),
+    )
     const reply = { chatId: chat.id, messageId: message.id }
+    // hand_off for Claude Code or Codex at work: its workers run in the background, and the reply
+    // stays open for their answers, which come in as its next turn (below). They stop with the
+    // reply, or once it ends however it ends.
+    const inboxStop = new AbortController()
+    const inbox = work && !worker && this.handsOff(chat, model, 0, run) ? new HandOffInbox(inboxStop.signal) : null
+    if (inbox && work) {
+      signal.addEventListener('abort', () => inboxStop.abort(), { once: true })
+      chatTools.push(
+        this.handOffFor(
+          chat,
+          run,
+          live,
+          () => chatTools,
+          () => false,
+          () => outsideEarlier,
+          message.parts.filter((p) => p.type === 'tool' && isWorkerCall(p)).length,
+          {
+            inbox,
+            readOutside: () => readOutside || outsideEarlier || this.harnessRead(live),
+            parentMode: async () => (work.now ? await work.now() : { mode: work.mode, edits: work.edits }),
+          },
+        ),
+      )
+    }
     if (work && chatTools.length > 0) Object.assign(work, { tools: chatTools, reply })
-    const plainWeb = working ? null : this.harnessWeb(chat, model)
+    // The session its turns run in and what it's spent, to carry on in its next turn (hand_off).
+    let session = work?.sessionId ?? null
+    let preface = work?.preface
+    let spent = work?.spentBefore
+    if (work && inbox) {
+      const onSession = work.onSession.bind(work)
+      const onSpent = work.onSpent?.bind(work)
+      work.onSession = (id, started) => {
+        if (!work.sessionId) preface = started
+        session = id
+        onSession(id, started)
+      }
+      work.onSpent = (total) => {
+        spent = total
+        onSpent?.(total)
+      }
+    }
+    // A worker searches and reads pages only if its parent's reply could.
+    const plainWeb = working || (worker && !worker.search) ? null : this.harnessWeb(chat, model)
     const web: HarnessWeb | null =
       plainWeb || (!working && chatTools.length > 0)
         ? {
@@ -1336,6 +1434,63 @@ export class ChatRunner {
         sent = shaped(retry)
         attempt = await this.attempt(chatId, how, label, sent, run, onEvent)
       }
+    }
+
+    // Its workers in the background (hand_off): the reply stays open while any runs, and their
+    // answers come in as its next turn, carrying its session on. What you send meanwhile goes in
+    // with them, or starts the turn itself. No turn starts while the Mac sleeps.
+    if (inbox && work) {
+      this.inboxes.add(inbox)
+      let usage = attempt.ok ? attempt.usage : null
+      try {
+        while (attempt.ok && !signal.aborted && (inbox.pending > 0 || inbox.hasAnswers)) {
+          const ready = (): boolean => !this.asleep && (inbox.hasAnswers || run.steers.length > 0)
+          if (!ready()) {
+            run.holding = true
+            const tasks = inbox.waitingOn
+            onEvent({
+              type: 'waiting',
+              on: tasks.length === 1 ? waitingOn([{ description: tasks[0]! }]) : `${tasks.length} workers`,
+            })
+            const wake = (): void => inbox.poke()
+            run.wakeHarness = wake
+            while (!signal.aborted && !ready()) await inbox.next(signal)
+            if (run.wakeHarness === wake) delete run.wakeHarness
+            run.holding = false
+            if (signal.aborted) break
+            // Workers ending together come as one turn.
+            if (inbox.pending > 0 && !run.steers.length) await pause(HELD_SETTLE_MS, signal)
+          }
+          onEvent({ type: 'waiting', on: null })
+          const steer = takeSteers()
+          if (steer) onEvent({ type: 'steer', text: steer })
+          const said = [inbox.take(), steer].filter(Boolean).join('\n\n')
+          if (!said) continue
+          // Its next turn carries on the session the last one ran in, with only this message, and
+          // counts only what it spends itself.
+          work.sessionId = session
+          if (preface) work.preface = preface
+          else delete work.preface
+          if (spent !== undefined) work.spentBefore = spent
+          delete work.note
+          live.stepsBefore = lastStep(parts.parts)
+          attempt = await this.attempt(
+            chatId,
+            how,
+            label,
+            { instructions: sent.instructions, messages: [...sent.messages, { role: 'user', content: said }] },
+            run,
+            onEvent,
+          )
+          if (attempt.ok) usage = usage ? sumUsage(usage, attempt.usage) : attempt.usage
+        }
+      } finally {
+        this.inboxes.delete(inbox)
+        run.holding = false
+        // However the reply ended, no worker of it runs on.
+        inboxStop.abort()
+      }
+      if (attempt.ok && usage) attempt = { ...attempt, usage }
     }
 
     // What Claude Code changed in the folder (9.16), finished or not: a row at the end, with Undo.
@@ -1650,6 +1805,7 @@ export class ChatRunner {
     asksFirst = false,
     editsOnly?: Run['editsOnly'],
     outsideAtStart = false,
+    worker?: WorkerLink,
   ): Promise<{ work: HarnessWork; snapshot: TurnSnapshot | null }> {
     // Linked from a note after outside text was read (Run.asksFirst): this reply asks before each
     // change, whatever the chat's mode, until you pick another. Plan mode already asks for more.
@@ -1659,6 +1815,15 @@ export class ChatRunner {
       if (editsOnly) return { edits: 'allow' }
       const mode = this.modeOf(now)
       return asksFirst && now.harnessMode === started && mode.mode !== 'plan' ? { edits: 'ask' } : mode
+    }
+    // A worker (hand_off) also goes no wider than its parent's mode as it is now: you may pick Plan
+    // there while it works.
+    const parentMode = async (): Promise<Pick<HarnessWork, 'mode' | 'edits'>> => {
+      if (worker?.parentMode) return worker.parentMode()
+      const parent = worker && (await this.deps.store.getChat(worker.parentId))
+      if (!parent) return { mode: 'full' }
+      if (HARNESSES.includes(providerKind(parent.model.providerId))) return this.modeOf(parent)
+      return parent.harnessMode === 'plan' ? { mode: 'plan' } : { edits: 'ask' }
     }
     // In its own worktree, when it has one (made now, on its first working reply).
     const tree = await this.worktreeOf(chat)
@@ -1703,7 +1868,8 @@ export class ChatRunner {
         snapshots && { beforeEdit: (path: string) => snapshots.beforeEdit(snapshot, path) }),
       onSession: (id, started) => {
         // What the session began with stays with it: the one it carried on, or the one it started.
-        const preface = carriesOn ? saved.preface : started
+        // Read from `work` as it is now: a held reply's later turn carries on the session it began.
+        const preface = work.sessionId ? work.preface : started
         void this.deps.store
           .updateChat(chat.id, {
             // Carrying on, what it has cost so far stays, for the next run's share (`spentBefore`).
@@ -1712,7 +1878,7 @@ export class ChatRunner {
               through: live.messageId,
               folder,
               provider,
-              ...(carriesOn && saved.spent && { spent: saved.spent }),
+              ...(work.sessionId && work.spentBefore && { spent: work.spentBefore }),
               ...(preface && { preface }),
             },
           })
@@ -1730,7 +1896,16 @@ export class ChatRunner {
           .catch(() => {}),
       mcpServers: (await this.deps.harnessMcp?.(chat)) ?? {},
       // A fork's code (15.11) is someone else's words: every reply there has read outside text.
-      approve: this.harnessApprover(chat, live, onEvent, folder, earlier, !!tree?.foreign || outsideAtStart),
+      approve: this.harnessApprover(
+        chat,
+        live,
+        onEvent,
+        folder,
+        earlier,
+        // A worker started after its parent's reply read outside text asks as after it (hand_off).
+        !!tree?.foreign || outsideAtStart || !!worker?.readOutside,
+        worker,
+      ),
       // Its turn ended with commands still running in the background: the reply stays open for
       // them, and the chat says it's waiting rather than thinking (Liam: "different from running").
       onWaiting: (commands) =>
@@ -1740,14 +1915,16 @@ export class ChatRunner {
           ...(commands?.some((c) => c.agent) && { subagent: true as const }),
         }),
       ...(editsOnly && { editsOnly }),
-      ...modeNow(chat),
+      ...(worker && { noSubagents: true as const }),
+      ...(worker ? narrower(modeNow(chat), await parentMode()) : modeNow(chat)),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
       // which side by side or a rerun may not be the chat's own: each has its row in Settings.
       now: async () => {
-        const { mode, edits } = modeNow({
+        const own = modeNow({
           ...((await this.deps.store.getChat(chat.id)) ?? chat),
           model: chat.model,
         })
+        const { mode, edits } = worker ? narrower(own, await parentMode()) : own
         return { mode, edits }
       },
     }
@@ -1805,6 +1982,22 @@ export class ChatRunner {
   }
 
   /**
+   * Whether a harness's reply has read outside text so far: its searches (shown as the provider's,
+   * 12.22), its pages and commands that read out, and a worker's answer when the worker read some
+   * (hand_off).
+   */
+  private harnessRead(live: LiveReply): boolean {
+    return live.parts.parts.some(
+      (p) =>
+        p.type === 'tool' &&
+        p.state === 'done' &&
+        (isWorkerCall(p)
+          ? !!p.subagent?.outside
+          : (p.harness || p.provider) && harnessReadsOutside(p.toolName, p.input)),
+    )
+  }
+
+  /**
    * Asks you on its card about a call a harness wants to make (9.12), as ours do: asking again after
    * outside text came in (9.19); "Allow in this chat" covering a command's program, or a page's site
    * (12.22). Working in a folder, or in plain chat with the web (no folder). `earlier`: outside text
@@ -1821,17 +2014,12 @@ export class ChatRunner {
     folder: string,
     earlier = false,
     foreign = false,
+    worker?: WorkerLink,
   ): HarnessWork['approve'] {
-    const readOutside = (): boolean =>
-      foreign ||
-      live.parts.parts.some(
-        // Its searches show as the provider's (12.22), and are outside text too.
-        (p) =>
-          p.type === 'tool' &&
-          (p.harness || p.provider) &&
-          p.state === 'done' &&
-          harnessReadsOutside(p.toolName, p.input),
-      )
+    // A worker's cards are its parent's (hand_off), and so are the mode changes that answer them.
+    const asks = worker?.approve ?? this.deps.approve ?? refuseAll
+    const watchOn = worker?.parentId ?? chat.id
+    const readOutside = (): boolean => foreign || this.harnessRead(live)
     return async ({ toolCallId, toolName, input, ...said }, signal) => {
       // A call it asks about before its row arrived (still on its way, or a subagent's): the row
       // goes in first, and the row arriving later only fills it in. The harness may say what the
@@ -1866,8 +2054,8 @@ export class ChatRunner {
       const asking = new AbortController()
       const stopAsking = (): void => asking.abort()
       signal.addEventListener('abort', stopAsking, { once: true })
-      const watching = this.modeWatchers.get(chat.id) ?? { calls: new Set<() => void>() }
-      this.modeWatchers.set(chat.id, watching)
+      const watching = this.modeWatchers.get(watchOn) ?? { calls: new Set<() => void>() }
+      this.modeWatchers.set(watchOn, watching)
       const watchers = watching.calls
       let recheck: (() => void) | undefined
       const modeLets = new Promise<{ allow: true; by: 'edits' | 'full'; answers?: undefined }>((resolve) => {
@@ -1884,7 +2072,7 @@ export class ChatRunner {
         recheck()
       })
       const answer: ApprovalAnswer | Awaited<typeof modeLets> = await Promise.race([
-        (this.deps.approve ?? refuseAll)(
+        asks(
           {
             chatId: chat.id,
             toolCallId,
@@ -1912,7 +2100,7 @@ export class ChatRunner {
         asking.abort()
         signal.removeEventListener('abort', stopAsking)
         if (recheck) watchers.delete(recheck)
-        if (watchers.size === 0) this.modeWatchers.delete(chat.id)
+        if (watchers.size === 0) this.modeWatchers.delete(watchOn)
       })
       if (signal.aborted) return { allow: false }
       if (!answer.allow) {
@@ -1990,6 +2178,8 @@ export class ChatRunner {
   /** Turns the agent loop's events into part updates for the UI, and waits to retry into the chat's status. */
   private streamTo(chatId: string, reply: LiveReply, stepsBefore = 0): (event: AgentEvent) => void {
     const { emit, statuses } = this.deps
+    // The reply's steps before this turn's: a later turn of a held reply (hand_off) goes after them.
+    const before = (): number => reply.stepsBefore ?? stepsBefore
     const { messageId, parts } = reply
     const send = (update: PartUpdate | null): void => {
       if (update) emit({ type: 'message-delta', chatId, messageId, seq: ++reply.seq, update })
@@ -2069,7 +2259,7 @@ export class ChatRunner {
       if (event.type !== 'reasoning') send(parts.endThought())
       if (event.type === 'text' || event.type === 'reasoning') {
         reply.written += event.text
-        send(parts.append(event.type, event.text, event.step === undefined ? undefined : event.step + stepsBefore))
+        send(parts.append(event.type, event.text, event.step === undefined ? undefined : event.step + before()))
       } else if (event.type === 'tool-call' && event.harness && this.toolPart(reply, event.toolCallId)) {
         // Claude Code asked about it before its row came (9.12): the row is there, and may be
         // waiting. A subagent's call says here which hand-off it ran under.
@@ -2077,7 +2267,7 @@ export class ChatRunner {
         return
       } else if (event.type === 'tool-call') {
         const subagent = subagents.get(event.toolCallId)
-        send(parts.add({ ...event, type: 'tool', step: event.step + stepsBefore, ...(subagent && { subagent }) }))
+        send(parts.add({ ...event, type: 'tool', step: event.step + before(), ...(subagent && { subagent }) }))
         // A harness's call that never asked ran on its own permissions (9.12): it doesn't ask.
         const allowedBy = event.provider ? 'provider' : event.harness ? 'no-ask' : null
         reply.tools.set(event.toolCallId, { startedAt: Date.now(), allowedBy })
@@ -2573,20 +2763,17 @@ export class ChatRunner {
   }
 
   /**
-   * Whether a reply on `model` in `chat` gets hand_off (Agents that hand off work, step 2): a model
-   * on your keys that takes tools (`tools` of them already), in a chat that keeps what it does (not
-   * temporary) and isn't itself a worker, with Hand off on. Claude Code and Codex hand off in a
-   * later step.
+   * Whether a reply on `model` in `chat` gets hand_off (Agents that hand off work): in a chat that
+   * keeps what it does (not temporary) and isn't itself a worker, with Hand off on. A model on your
+   * keys that takes tools (`tools` of them already); Claude Code or Codex working in the chat's
+   * folder, whose session carries the answers on as the reply's next turn (plain chat keeps none),
+   * in a reply of its own: not side by side (which share what you send), a quick answer, a rerun
+   * on another model, or a fix that only edits files.
    */
-  private handsOff(chat: Chat, model: ModelRef, tools: number): boolean {
-    return (
-      !!this.deps.handOffs &&
-      tools > 0 &&
-      !chat.temporary &&
-      !isWorker(chat) &&
-      !HARNESSES.includes(providerKind(model.providerId)) &&
-      this.has('workers', model, chat)
-    )
+  private handsOff(chat: Chat, model: ModelRef, tools: number, run?: Run): boolean {
+    if (!this.deps.handOffs || chat.temporary || isWorker(chat) || !this.has('workers', model, chat)) return false
+    if (!HARNESSES.includes(providerKind(model.providerId))) return tools > 0
+    return !!run && this.worksIn(chat, model) && !run.alongside && !run.quick && !run.model && !run.editsOnly
   }
 
   /**
@@ -2601,6 +2788,13 @@ export class ChatRunner {
     searches: () => boolean,
     outsideEarlier: () => boolean,
     earlier: number,
+    background?: {
+      inbox: HandOffInbox
+      /** Whether the reply has read outside text so far: a harness's call doesn't say. */
+      readOutside: () => boolean
+      /** The parent's mode as its reply has it now. */
+      parentMode: () => Promise<Pick<HarnessWork, 'mode' | 'edits'>>
+    },
   ): Tool {
     const gate = this.deps.handOffs!
     const subagent = (toolCallId: string, change: Partial<SubagentRun>): void =>
@@ -2612,11 +2806,6 @@ export class ChatRunner {
           ? await this.deps.pickModel(name, chat)
           : { error: `There’s no model called ${name}.` }
         if ('error' in named) throw new Error(named.error)
-        if (HARNESSES.includes(providerKind(named.model.providerId))) {
-          throw new Error(
-            `Workers run on models on the user’s keys for now, not ${named.name}. Leave out \`model\`, or name one of those.`,
-          )
-        }
         return named.model
       }
       return defaultModel(models)
@@ -2643,8 +2832,15 @@ export class ChatRunner {
     return handOffTool({
       gate,
       lane: gate.lane(earlier),
+      ...(background && { inbox: background.inbox }),
       workers: {
-        pickModel: async (ask) => ({ name: modelName(await this.deps.providers.models(), await modelOf(ask)) }),
+        pickModel: async (ask) => {
+          const model = await modelOf(ask)
+          return {
+            name: modelName(await this.deps.providers.models(), model),
+            heavy: HARNESSES.includes(providerKind(model.providerId)),
+          }
+        },
         // On a model it names, as start_chat does, when Settings → Tools says to ask first.
         asksFor: async (ask) => {
           const { task, model } = ask
@@ -2658,20 +2854,94 @@ export class ChatRunner {
           const past = await this.deps.spending?.stops((await modelOf(ask)).providerId)
           if (past) throw new Error(pastLimitMessage(past).replace('so it didn’t go', 'so the worker didn’t start'))
         },
-        queued: (toolCallId) => subagent(toolCallId, { state: 'queued' }),
+        // In the background (a harness's parent), the call's own result only says it started.
+        queued: (toolCallId) => subagent(toolCallId, { state: 'queued', ...(background && { background: true }) }),
         ended: (toolCallId, how) => subagent(toolCallId, { state: how, stoppable: undefined }),
-        run: async (ask, schema, context) =>
-          this.runWorker({ chat, run, live }, { ...ask, ...(schema && { schema }) }, await modelOf(ask), {
+        run: async (ask, schema, context) => {
+          if (background) subagent(context.toolCallId!, { background: true })
+          return this.runWorker({ chat, run, live }, { ...ask, ...(schema && { schema }) }, await modelOf(ask), {
             handOffId: context.toolCallId!,
             signal: context.signal,
-            readOutside: !!context.readOutside,
+            readOutside: !!context.readOutside || !!background?.readOutside(),
             outsideEarlier: outsideEarlier(),
             broughtOutside: () => context.broughtOutside?.(),
             tools: tools(),
             search: searches(),
-          }),
+            ...(background && { parentMode: background.parentMode }),
+          })
+        },
       },
     })
+  }
+
+  /**
+   * The mode a worker on Claude Code or Codex (`model`) starts in: never wider than its parent's
+   * reply. A parent on Claude Code or Codex passes on its reply's mode as it is now (`parentMode`:
+   * asking first after a note, in a fork's code); one on your keys, whose tools change no files,
+   * gives Ask (every change asks, on the parent's card), or Plan when the chat is in Plan. A
+   * parent left as Claude Code has it passes that on to Claude Code, and Ask to Codex, whose own
+   * row in Settings could let more go.
+   */
+  private async workerMode(
+    parent: Chat,
+    model: ModelRef,
+    parentMode?: () => Promise<Pick<HarnessWork, 'mode' | 'edits'>>,
+  ): Promise<HarnessMode | null> {
+    const kind = providerKind(parent.model.providerId)
+    if (!HARNESSES.includes(kind)) return parent.harnessMode === 'plan' ? 'plan' : 'ask'
+    const { mode, edits } = parentMode ? await parentMode() : this.modeOf(parent)
+    if (mode) return mode
+    if (edits) return edits === 'allow' ? 'edits' : 'ask'
+    return kind === providerKind(model.providerId) ? null : 'ask'
+  }
+
+  /**
+   * A worker's copy of its parent's files (Worktrees.copyForWorker), as start_chat's copy is: of the
+   * parent's own worktree, else of the folder, with what isn't committed yet, so it starts from
+   * what the parent sees. Null where the folder isn't in git (it works there itself, asking
+   * first). One that can't be made fails the hand-off, saying why: working in the folder instead
+   * would share its files with the parent and the other workers.
+   */
+  private async workerCopy(parent: Chat, workerId: string): Promise<{ tree: ChatWorktree; base: string } | null> {
+    const worktrees = this.deps.worktrees
+    const folder = parent.folder!
+    // As it is now: the parent's own worktree may have been made since its reply started.
+    const now = (await this.deps.store.getChat(parent.id)) ?? parent
+    const tree = now.worktree && now.worktree !== 'new' && !now.worktree.removedAt ? now.worktree : null
+    if (!worktrees || (!tree && !worktrees.canHave(folder))) return null
+    try {
+      return await worktrees.copyForWorker(tree ?? folder, workerId)
+    } catch (error) {
+      const said = error instanceof Error ? error.message.replace(/\.?$/, '.') : ''
+      throw new Error(`Couldn’t copy the folder for the worker. ${said}`.trim(), { cause: error })
+    }
+  }
+
+  /**
+   * A worker's copy once it ends (Worktrees.settleCopy): gone when it changed nothing there, else
+   * its work committed on its branch. What its answer then says of it, for the parent to review
+   * and bring over: '' for a copy that went.
+   */
+  private async settleCopy(
+    workerId: string,
+    copied: { tree: ChatWorktree; base: string },
+    task: string,
+  ): Promise<string> {
+    const { tree, base } = copied
+    const title = task.replace(/\s+/g, ' ').trim().slice(0, 60) || 'its task'
+    const settled = await this.deps.worktrees?.settleCopy(tree, base, `Worker: ${title}`).catch(() => null)
+    if (settled && 'removed' in settled) {
+      await this.deps.store.updateChat(workerId, { worktree: null }).catch(() => {})
+      return ''
+    }
+    const range = `${base.slice(0, 9)}..${tree.branch}`
+    const what = settled
+      ? `${settled.commits} commit${settled.commits === 1 ? '' : 's'}${settled.committedLeft ? ' (what it left uncommitted, committed by pockagent)' : ''}${settled.stat ? `:\n${settled.stat}` : '.'}`
+      : 'changes pockagent couldn’t read.'
+    return (
+      `It worked in its own copy of the folder, at ${tree.path}, on the branch ${tree.branch}, and left ${what}\n` +
+      `Its work is only there until it's brought over: from the folder, \`git cherry-pick ${range}\` (or merge ${tree.branch}), after reviewing it.`
+    )
   }
 
   /**
@@ -2692,6 +2962,8 @@ export class ChatRunner {
       /** The parent's reply's tools. */
       tools: Tool[]
       search: boolean
+      /** The parent's mode as its reply has it now, for a parent on Claude Code or Codex. */
+      parentMode?: () => Promise<Pick<HarnessWork, 'mode' | 'edits'>>
     },
   ): Promise<WorkerEnd> {
     const { store, statuses } = this.deps
@@ -2700,6 +2972,13 @@ export class ChatRunner {
     const startedAt = Date.now()
     const show = (change: Partial<SubagentRun>): void =>
       live.onEvent?.({ type: 'subagent', toolCallId: handOffId, change })
+    // On Claude Code or Codex, in a chat working in its folder, it works in the folder too: in a
+    // copy of it (its own worktree, the parent's changes included), so two never change the same
+    // files; outside git, in the folder itself, asking before each change. Its mode is never wider
+    // than the parent's (workerMode).
+    const heavy = HARNESSES.includes(providerKind(model.providerId))
+    const inFolder = heavy && !!chat.folder && chat.worksInFolder
+    const mode = heavy ? await this.workerMode(chat, model, how.parentMode) : null
     // Its chat: as the parent's reply has it where that matters to its tools (the folder, for the
     // project's knowledge; the tools and servers turned off), and nothing of the conversation. Its
     // own system prompt, not your instructions, which are for talking to you; no memory.
@@ -2710,11 +2989,16 @@ export class ChatRunner {
       webSearch: chat.webSearch,
       tools: chat.tools,
       mcpOff: chat.mcpOff,
-      worksInFolder: false,
+      worksInFolder: inFolder,
+      ...(mode && { harnessMode: mode }),
       startedFrom: chat.id,
       handOff: handOffId,
     })
     statuses.hide(made.id)
+    const copied = inFolder ? await this.workerCopy(chat, made.id) : null
+    const copy = copied?.tree ?? null
+    if (copy) await store.updateChat(made.id, { worktree: copy })
+    else if (inFolder && mode !== 'plan') await store.updateChat(made.id, { harnessMode: 'ask' })
     await store.updateChat(made.id, { title: ask.task.trim() || 'Worker', titleSource: 'user', usesMemory: false })
     await store.addMessage({
       chatId: made.id,
@@ -2723,7 +3007,10 @@ export class ChatRunner {
       ...(ask.schema && { format: { name: 'answer', schema: ask.schema } }),
     })
     const price = await this.priceOf(model)
-    const name = modelName(await this.deps.providers.models(), model)
+    // A harness's model says which harness: "Claude Code · Sonnet 5.5".
+    const named = modelName(await this.deps.providers.models(), model)
+    const harness = heavy ? (this.deps.providers.name?.(model.providerId) ?? '') : ''
+    const name = harness && !named.startsWith(harness) ? `${harness} · ${named}` : named
     show({ state: 'running', startedAt, chatId: made.id, model: name, stoppable: true })
 
     // Its calls show under the row, with IDs of their own there: a local model's server numbers its
@@ -2734,11 +3021,14 @@ export class ChatRunner {
     let calls = 0
     // Whether it read outside text (9.19): then its answer is outside text to the parent's reply.
     let outside = how.readOutside
-    const asked = new Map<string, { toolName: string; input: unknown; provider: boolean }>()
+    const asked = new Map<string, { toolName: string; input: unknown; provider: boolean; harness: boolean }>()
     const readsOutside = (id: string): boolean => {
       const call = asked.get(id)
       if (!call) return false
       if (call.provider) return true
+      // Claude Code's or Codex's own (a page, a command, an MCP server's) count by name.
+      if (call.harness && !how.tools.some((t) => t.name === call.toolName))
+        return harnessReadsOutside(call.toolName, call.input)
       const tool = how.tools.find((t) => t.name === call.toolName)
       return typeof tool?.readsOutside === 'function' ? tool.readsOutside(call.input) : !!tool?.readsOutside
     }
@@ -2762,7 +3052,12 @@ export class ChatRunner {
       if (detached) return
       if (event.type === 'tool-call' || event.type === 'tool-state') states.set(event.toolCallId, event.state)
       if (event.type === 'tool-call') {
-        asked.set(event.toolCallId, { toolName: event.toolName, input: event.input, provider: !!event.provider })
+        asked.set(event.toolCallId, {
+          toolName: event.toolName,
+          input: event.input,
+          provider: !!event.provider,
+          harness: !!event.harness,
+        })
         if (event.provider && event.state === 'done') outside = true
         calls++
         // Logged with the parent's reply, whose allowances let it run, under the worker's model.
@@ -2816,6 +3111,7 @@ export class ChatRunner {
       approve,
       mirror,
       asking: 0,
+      ...(how.parentMode && { parentMode: how.parentMode }),
     }
     // Stop on its row stops it alone; the parent's Stop stops it with the rest.
     const stopper = async (toolCallId: string): Promise<boolean> => {
@@ -2869,10 +3165,13 @@ export class ChatRunner {
         ...(message?.usage && { usage: message.usage }),
         stoppable: undefined,
       })
+      // Where its changes are, when it worked in a copy: the parent reviews or brings them over.
+      const where = copied ? await this.settleCopy(made.id, copied, ask.task) : ''
       return {
         chatId: made.id,
         status,
         text,
+        ...(where && { where }),
         ...(message?.error && { error: message.error }),
         ...(link.hitLimit && { hitLimit: true }),
         ...(status === 'stopped' && slept && { slept }),

@@ -283,6 +283,53 @@ export class Worktrees {
   }
 
   /**
+   * A worker's copy (hand_off) of `from` (a chat's worktree, or the folder itself): a fork, with
+   * what wasn't committed there committed in the copy as one commit, so the worker's own work is
+   * the commits after `base`, to cherry-pick from the parent's folder, and its copy can be judged
+   * unchanged when it ends (`settleCopy`). Its commits run no hooks: they're pockagent's
+   * bookkeeping on a branch of its own.
+   */
+  async copyForWorker(from: ChatWorktree | string, chatId: string): Promise<{ tree: ChatWorktree; base: string }> {
+    const tree = typeof from === 'string' ? await this.forkFolder(from, chatId) : await this.fork(from, chatId)
+    try {
+      if ((await git(tree.top, ['status', '--porcelain', '--untracked-files=normal'])).trim()) {
+        await git(tree.top, ['add', '-A'])
+        await git(tree.top, [...NO_HOOKS, 'commit', '-q', '--no-verify', '-m', COPIED_CHANGES])
+      }
+      return { tree, base: (await git(tree.top, ['rev-parse', 'HEAD'])).trim() }
+    } catch (error) {
+      await this.remove(tree, true, true).catch(() => {})
+      throw error
+    }
+  }
+
+  /**
+   * A worker's copy once it's done: removed, branch and all, when it changed nothing since `base`;
+   * else what it left uncommitted is committed on its branch (`message`), and what it did is said:
+   * how many commits, and the files they change.
+   */
+  async settleCopy(
+    tree: ChatWorktree,
+    base: string,
+    message: string,
+  ): Promise<{ removed: true } | { commits: number; stat: string; committedLeft: boolean }> {
+    if (!existsSync(tree.top)) return { removed: true }
+    const left = !!(await git(tree.top, ['status', '--porcelain', '--untracked-files=normal'])).trim()
+    const count = async (): Promise<number> =>
+      Number((await git(tree.top, ['rev-list', '--count', `${base}..HEAD`])).trim()) || 0
+    if (!left && (await count()) === 0) {
+      await this.remove(tree, false, true)
+      return { removed: true }
+    }
+    if (left) {
+      await git(tree.top, ['add', '-A'])
+      await git(tree.top, [...NO_HOOKS, 'commit', '-q', '--no-verify', '-m', message])
+    }
+    const stat = (await git(tree.top, ['diff', '--stat', `${base}..HEAD`])).trim()
+    return { commits: await count(), stat, committedLeft: left }
+  }
+
+  /**
    * The changes not committed yet in `folder` (a worktree's, or the folder's own), new files too, as
    * a diff: what start_chat hands a reviewer that can't read the folder itself. Only the folder's,
    * so a project in a bigger repo doesn't hand over the rest. '' for none, and null outside git.
@@ -343,6 +390,9 @@ export class Worktrees {
     if (branchToo) await git(worktree.repo, ['branch', '-D', worktree.branch])
   }
 }
+
+/** The commit in a worker's copy that holds what its parent hadn't committed (copyForWorker). */
+export const COPIED_CHANGES = 'pockagent: changes not committed yet when the worker started'
 
 /** `remove` refused: the worktree has changes not committed. */
 class UncommittedChanges extends Error {}
