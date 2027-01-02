@@ -28,9 +28,10 @@ export interface Tool<Input = unknown, Output = unknown> {
   needsApproval: boolean
   /**
    * Runs without asking, unless the reply has read outside text (9.19), which could have asked for
-   * it: then it asks, on the card. The remember tool (9.21), since memory goes into every chat.
+   * it: then it asks, on the card. The remember tool (9.21), since memory goes into every chat. Can
+   * depend on the call: hand_off asks only for a worker on a model it names, which could cost more.
    */
-  asksAfterOutside?: boolean
+  asksAfterOutside?: boolean | ((input: Input) => boolean)
   /**
    * Asks first for this call, though the tool doesn't always: start_chat, when the chat it starts
    * could do more than this one (a harness working in the folder). Such a call asks every time, as
@@ -38,6 +39,12 @@ export interface Tool<Input = unknown, Output = unknown> {
    * it go. A string is what its card says, when that says more than `describe` could (the mode).
    */
   asksFor?(input: Input): boolean | string | Promise<boolean | string>
+  /**
+   * Runs alongside the step's other calls rather than one after another: the loop starts it and
+   * goes on to the next without waiting, then waits for them all (hand_off's workers, which take
+   * minutes each). Only for a tool whose runs don't step on each other.
+   */
+  alongside?: boolean
   /** Only given to these providers' models (by kind): a development tool for Mock, say. */
   onlyFor?: string[]
   /** The MCP server it comes from, by ID (9.6): a chat can turn a server's tools off. */
@@ -77,6 +84,15 @@ export interface ToolContext {
    * Missing for a run outside a chat.
    */
   reply?: { chatId: string; messageId: string }
+  /** The call's ID, as the reply's part has it. */
+  toolCallId?: string
+  /** The reply had read outside text (9.19) when this call started, so what it starts asks too. */
+  readOutside?: boolean
+  /**
+   * What this call returns is outside text, though the tool's isn't always: a worker that read a
+   * page (hand_off). Tools that ask first ask from then on in the reply.
+   */
+  broughtOutside?: () => void
 }
 
 /** Keeps the input type when defining a tool, then stores it as a plain Tool. */

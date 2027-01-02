@@ -4,6 +4,9 @@ import { CODEX_EDITS, HARNESS_EDITS, HARNESS_EDITS_NAMES, type HarnessEdits, typ
 import { pictureCost, type ImageMaker } from '@shared/made-images'
 import { embedderLabel, embeddingCost, type Comparison, type Embedder } from '@shared/embeddings'
 import { sameModel } from '@shared/model-ref'
+import { HARNESSES } from '@shared/needs-harness'
+import { providerKind } from '@shared/accounts'
+import type { HandOffCaps } from '@shared/hand-offs'
 import type { EventKitKind, MacAccess, ModelRef, ProviderInfo, ToolInfo } from '@shared/types'
 import { Button } from '@/components/ui/button'
 import {
@@ -22,6 +25,7 @@ import { useStore } from '@/lib/store'
 import { FieldError } from './ErrorBox'
 import { MenuButton } from './MenuButton'
 import { Row, Section } from './SettingsParts'
+import { PromptModel } from './SavedPrompts'
 
 /**
  * Settings → Tools (9.1): which tools run without asking. A tool that asks first can be allowed
@@ -74,6 +78,18 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
           onCheckedChange={(askBeforeOtherModel) => update({ askBeforeOtherModel })}
         />
       </Row>
+      <Row
+        label="Hand-off model"
+        hint="What a chat’s workers run on when the chat doesn’t name a model. The model’s own cheap one keeps them cheap"
+      >
+        <PromptModel
+          value={settings.handOffModel}
+          onChange={(handOffModel) => update({ handOffModel })}
+          none="The chat’s cheap one"
+          only={(providerId) => !HARNESSES.includes(providerKind(providerId))}
+        />
+      </Row>
+      <HandOffCapsRow caps={settings.handOffCaps} update={update} />
       <Row
         label="Tidy worktrees when done"
         hint="Marking a chat done removes its own worktree when nothing is only there, and its branch once merged"
@@ -145,6 +161,52 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
  * Which image model makes pictures (14.6): one for each connected provider that has one, the first
  * of them unless you pick. With none, it says which keys bring one; models get the tool only then.
  */
+/** The choices for each cap on workers: at once in a reply, in a reply in all, at once across the app. */
+const CAP_CHOICES: Record<keyof HandOffCaps, { choices: number[]; words: (n: number) => string }> = {
+  atOnce: { choices: [1, 2, 3, 4, 6, 8], words: (n) => `${n} at once` },
+  perReply: { choices: [5, 10, 20, 50], words: (n) => `${n} a reply` },
+  app: { choices: [2, 4, 8, 12, 16], words: (n) => `${n} in all` },
+}
+
+/**
+ * The caps on workers (agreed with Liam, 1 January 2027), in one place: past the first and last,
+ * more wait their turn; past the middle, the model is told to do the rest itself.
+ */
+function HandOffCapsRow({ caps, update }: { caps: HandOffCaps; update: (patch: Partial<Settings>) => void }) {
+  return (
+    <Row
+      label="Workers"
+      hint="How many of a chat’s workers run at once, how many one reply may start, and how many run across the app. More wait their turn"
+    >
+      <div className="flex gap-1">
+        {(Object.keys(CAP_CHOICES) as (keyof HandOffCaps)[]).map((key) => {
+          const { choices, words } = CAP_CHOICES[key]
+          const shown = choices.includes(caps[key]) ? choices : [...choices, caps[key]].sort((a, b) => a - b)
+          return (
+            <DropdownMenu key={key}>
+              <DropdownMenuTrigger asChild>
+                <MenuButton>{words(caps[key])}</MenuButton>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end">
+                <DropdownMenuRadioGroup
+                  value={String(caps[key])}
+                  onValueChange={(n) => update({ handOffCaps: { ...caps, [key]: Number(n) } })}
+                >
+                  {shown.map((n) => (
+                    <DropdownMenuRadioItem key={n} value={String(n)}>
+                      {words(n)}
+                    </DropdownMenuRadioItem>
+                  ))}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )
+        })}
+      </div>
+    </Row>
+  )
+}
+
 function ImageModelRow({
   picked,
   localOnly,

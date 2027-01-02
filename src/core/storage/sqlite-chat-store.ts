@@ -392,6 +392,10 @@ export const MIGRATIONS = [
   // newest activity (CHAT_COLUMNS), so it's at the top of the list.
   `ALTER TABLE chats ADD COLUMN snoozed_until INTEGER;
    ALTER TABLE chats ADD COLUMN unsnoozed_at INTEGER;`,
+  // A worker (hand_off): the call in its parent's reply that started it, by ID; null for any other
+  // chat. With started_from, the parent, it's the link both ways. Hidden from lists and search,
+  // and deleted with its parent.
+  `ALTER TABLE chats ADD COLUMN hand_off TEXT;`,
 ]
 
 /**
@@ -545,6 +549,7 @@ interface ChatRow {
   worktree: string | null
   task: number
   started_from: string | null
+  hand_off: string | null
   harness_session: string | null
   changed_files: number
   last_active_at: number
@@ -776,6 +781,7 @@ const toChat = (row: ChatRow): Omit<Chat, 'temporary'> => ({
   worktree: row.worktree === 'new' ? 'new' : row.worktree ? (JSON.parse(row.worktree) as ChatWorktree) : null,
   task: row.task === 1,
   startedFrom: row.started_from,
+  handOff: row.hand_off ?? null,
   harnessSession: row.harness_session ? (JSON.parse(row.harness_session) as HarnessSession) : null,
   changedFiles: row.changed_files === 1,
 })
@@ -961,7 +967,10 @@ export class SqliteChatStore implements ChatStore {
 
   async countSavedChats(): Promise<number> {
     if (this.temporary) return 0
-    return this.db.prepare('SELECT COUNT(*) FROM chats WHERE deleted_at IS NULL').pluck().get() as number
+    return this.db
+      .prepare('SELECT COUNT(*) FROM chats WHERE deleted_at IS NULL AND hand_off IS NULL')
+      .pluck()
+      .get() as number
   }
 
   async getChat(id: string): Promise<Chat | null> {
@@ -978,8 +987,8 @@ export class SqliteChatStore implements ChatStore {
         `INSERT INTO chats
            (id, title, title_source, provider_id, model_id, system_prompt, reasoning, persona_id,
             previous_provider_id, previous_model_id, folder, web_search, mcp_off, tools, works_in_folder, harness_mode,
-            task, started_from, tags, worktree, created_at, updated_at)
-         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+            task, started_from, hand_off, tags, worktree, created_at, updated_at)
+         VALUES (?, 'New chat', 'pending', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       )
       .run(
         id,
@@ -998,6 +1007,7 @@ export class SqliteChatStore implements ChatStore {
         settings.harnessMode ?? null,
         settings.task ? 1 : 0,
         settings.startedFrom ?? null,
+        settings.handOff ?? null,
         JSON.stringify(settings.tags ?? []),
         settings.worktree === 'new' ? 'new' : settings.worktree ? JSON.stringify(settings.worktree) : null,
         now,
@@ -1185,9 +1195,13 @@ export class SqliteChatStore implements ChatStore {
     this.changed(id)
   }
 
-  /** Deletes a chat with its messages and their files, at `at`, which restoreChat goes by. */
+  /**
+   * Deletes a chat with its messages and their files, at `at`, which restoreChat goes by, and the
+   * workers it handed off to (hand_off), which go and come back with it.
+   */
   private markDeleted(id: string, at: number): void {
     const now = this.now()
+    for (const worker of this.workersOf(id, false)) this.markDeleted(worker, at)
     this.db.prepare('UPDATE chats SET deleted_at = ?, updated_at = ? WHERE id = ?').run(at, now, id)
     this.db
       .prepare(
@@ -1198,6 +1212,16 @@ export class SqliteChatStore implements ChatStore {
     this.db
       .prepare('UPDATE messages SET deleted_at = ?, updated_at = ? WHERE chat_id = ? AND deleted_at IS NULL')
       .run(at, now, id)
+  }
+
+  /** The workers a chat handed off to (hand_off), deleted ones too unless not `deleted`. */
+  private workersOf(id: string, deleted = true): string[] {
+    return this.db
+      .prepare(
+        `SELECT id FROM chats WHERE started_from = ? AND hand_off IS NOT NULL${deleted ? '' : ' AND deleted_at IS NULL'}`,
+      )
+      .pluck()
+      .all(id) as string[]
   }
 
   /** Nothing to keep: a store holds only saved chats or only temporary ones. */
@@ -1240,6 +1264,7 @@ export class SqliteChatStore implements ChatStore {
   eraseChat(id: string): void {
     const messages = 'SELECT id FROM messages WHERE chat_id = @id'
     this.db.transaction(() => {
+      for (const worker of this.workersOf(id)) this.eraseChat(worker)
       this.db.prepare(`DELETE FROM attachments WHERE message_id IN (${messages})`).run({ id })
       this.db.prepare('DELETE FROM pins WHERE chat_id = @id').run({ id })
       this.db.prepare('DELETE FROM tool_runs WHERE chat_id = @id').run({ id })
@@ -1504,6 +1529,11 @@ export class SqliteChatStore implements ChatStore {
       .prepare('UPDATE messages SET deleted_at = NULL, updated_at = @now WHERE chat_id = @id AND deleted_at = @at')
       .run(params)
     this.db.prepare('UPDATE chats SET deleted_at = NULL, updated_at = @now WHERE id = @id').run(params)
+    // Its workers, if they went with it.
+    for (const worker of this.workersOf(id)) {
+      const at = this.db.prepare('SELECT deleted_at FROM chats WHERE id = ?').pluck().get(worker) as number | null
+      if (at === row.deleted_at) this.undelete(worker)
+    }
     return row.deleted_at
   }
 
@@ -2056,7 +2086,7 @@ export class SqliteChatStore implements ChatStore {
       // Filters alone list the chats that pass them, active ones first, newest first.
       const rows = this.db
         .prepare(
-          `SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL${only.sql}
+          `SELECT ${CHAT_COLUMNS} FROM chats WHERE deleted_at IS NULL AND hand_off IS NULL${only.sql}
            ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 200`,
         )
         .all(...only.params) as ChatRow[]
@@ -2072,7 +2102,7 @@ export class SqliteChatStore implements ChatStore {
     const titleMatches = this.db
       .prepare(
         `SELECT ${CHAT_COLUMNS} FROM chats
-         WHERE deleted_at IS NULL AND title LIKE ? ESCAPE '\\'${only.sql}
+         WHERE deleted_at IS NULL AND hand_off IS NULL AND title LIKE ? ESCAPE '\\'${only.sql}
          ORDER BY archived_at IS NOT NULL, last_active_at DESC LIMIT 20`,
       )
       .all(`%${text.trim().replace(/[\\%_]/g, '\\$&')}%`, ...only.params) as ChatRow[]
@@ -2085,7 +2115,7 @@ export class SqliteChatStore implements ChatStore {
       JOIN messages m ON m.rowid = messages_fts.rowid
       JOIN chats ON chats.id = m.chat_id
       WHERE messages_fts MATCH ? AND m.rowid NOT IN (SELECT rowid FROM messages WHERE deleted_at IS NOT NULL)
-        AND chats.deleted_at IS NULL`
+        AND chats.deleted_at IS NULL AND chats.hand_off IS NULL`
     let messageMatches: Match[]
     if (only.sql) {
       // With filters, one query. Walking the matches in rank order and stopping at 50 (below) is
@@ -2219,6 +2249,7 @@ export class SqliteChatStore implements ChatStore {
       .prepare(
         `SELECT m.content FROM messages m CROSS JOIN chats ON chats.id = m.chat_id
          WHERE m.role = 'user' AND m.content != '' AND m.deleted_at IS NULL AND chats.deleted_at IS NULL
+           AND chats.hand_off IS NULL
          ORDER BY m.rowid DESC`,
       )
       .pluck()
@@ -2681,7 +2712,8 @@ export class SqliteChatStore implements ChatStore {
     const rows = this.db
       .prepare(
         `SELECT id FROM (SELECT ${CHAT_COLUMNS} FROM chats)
-         WHERE last_active_at < ? AND ((pinned IS NULL AND (snoozed_until IS NULL OR archived_at IS NOT NULL)) OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
+         WHERE last_active_at < ? AND hand_off IS NULL
+           AND ((pinned IS NULL AND (snoozed_until IS NULL OR archived_at IS NOT NULL)) OR deleted_at IS NOT NULL)${deleted ? '' : ' AND deleted_at IS NULL'}`,
       )
       .all(before) as { id: string }[]
     return rows.map((r) => r.id)

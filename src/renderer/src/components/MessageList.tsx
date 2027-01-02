@@ -1429,6 +1429,12 @@ export function MessageList({ messages }: { messages: Message[] }) {
   // older messages are being summarised.
   const status = useChatStatus(messages[0]?.chatId)
   const busy = useBusy(messages[0]?.chatId)
+  // A worker's chat (hand_off) only shows what it did: nothing in it is edited or written again.
+  const worker = useStore((s) => !!s.chats.find((c) => c.id === messages[0]?.chatId)?.handOff)
+  const actionsOf = (index: number): ReturnType<typeof messageActions> => {
+    const actions = messageActions(messages, index, busy)
+    return worker ? { ...actions, canEdit: false, canRegenerate: false } : actions
+  }
   const lastUserIndex = messages.findLastIndex((m) => m.role === 'user')
   const compacting = status?.type === 'compacting'
   const selectedId = useStore((s) => s.selectedMessageId)
@@ -1654,7 +1660,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
     if (e.target !== e.currentTarget) return
     if (message.id !== selectedId || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey) return
     const text = messageText(message)
-    const { canEdit, canRegenerate, canPaste } = messageActions(messages, index, busy)
+    const { canEdit, canRegenerate, canPaste } = actionsOf(index)
     if (e.key === 'Escape') {
       // Or Esc would also hide the window.
       e.stopPropagation()
@@ -1746,7 +1752,7 @@ export function MessageList({ messages }: { messages: Message[] }) {
         {m.role === 'user' ? (
           <UserMessage
             message={m}
-            canEdit={messageActions(messages, i, busy).canEdit}
+            canEdit={actionsOf(i).canEdit}
             listing={m.id === listing}
             onListed={() => setListing(null)}
           />
@@ -1754,8 +1760,8 @@ export function MessageList({ messages }: { messages: Message[] }) {
           <AssistantMessage
             message={m}
             isLast={i === messages.length - 1}
-            canRerun={messageActions(messages, i, busy).canRegenerate}
-            canPaste={messageActions(messages, i, busy).canPaste}
+            canRerun={actionsOf(i).canRegenerate}
+            canPaste={actionsOf(i).canPaste}
           />
         )}
       </div>

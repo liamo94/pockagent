@@ -1,5 +1,6 @@
 import { providerKind } from './accounts'
 import { CHAT_TOOLS } from './chat-tools'
+import { HAND_OFF_TOOL } from './hand-offs'
 import { MAKE_IMAGE_TOOL } from './made-images'
 import type { ModelRef, ProviderInfo } from './types'
 
@@ -12,7 +13,18 @@ import type { ModelRef, ProviderInfo } from './types'
  * search setting until a provider or model says otherwise. See docs/concepts/tools.md.
  */
 
-export const TOOL_GROUP_IDS = ['search', 'pages', 'code', 'images', 'memory', 'chats', 'mac', 'mcp', 'skills'] as const
+export const TOOL_GROUP_IDS = [
+  'search',
+  'pages',
+  'code',
+  'images',
+  'memory',
+  'chats',
+  'workers',
+  'mac',
+  'mcp',
+  'skills',
+] as const
 export type ToolGroup = (typeof TOOL_GROUP_IDS)[number]
 
 export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
@@ -22,6 +34,7 @@ export const TOOL_GROUPS: { id: ToolGroup; name: string; about: string }[] = [
   { id: 'images', name: 'Make images', about: 'Pictures from OpenAI, Gemini or SpaceXSI, when you ask' },
   { id: 'memory', name: 'Memory', about: 'Adds to what pockagent remembers' },
   { id: 'chats', name: 'Your chats', about: 'Starts a chat from this one, finds and reads others, marks them done' },
+  { id: 'workers', name: 'Hand off', about: 'Hands work to workers with a context of their own, several at once' },
   { id: 'mac', name: 'Mac tools', about: 'Calendar, reminders, shortcuts, links and apps' },
   { id: 'mcp', name: 'MCP servers', about: 'The tools of the servers you added' },
   { id: 'skills', name: 'Skills', about: 'Loads a skill when a task needs it' },
@@ -64,6 +77,7 @@ export function groupOf(tool: { name: string; server?: string }): ToolGroup | nu
   if (tool.name === MAKE_IMAGE_TOOL) return 'images'
   if (tool.name === 'remember') return 'memory'
   if (tool.name === 'skill') return 'skills'
+  if (tool.name === HAND_OFF_TOOL) return 'workers'
   if (CHAT_TOOLS.includes(tool.name)) return 'chats'
   return MAC_TOOLS.includes(tool.name) ? 'mac' : null
 }

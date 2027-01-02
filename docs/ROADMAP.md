@@ -1173,8 +1173,9 @@ that.
 
 - **Agreed with Liam** (1 January 2027, all as recommended):
   - **Step 0 came first:** waiting on a chat it started, before the subagent tool. It's built
-    (start_chat's `tellMeWhenDone`, HISTORY.md), and so is step 1, Claude Code's subagents folded
-    under their call, so the steps below start at 2.
+    (start_chat's `tellMeWhenDone`, HISTORY.md), and so are step 1, Claude Code's subagents folded
+    under their call, and step 2, `hand_off` on models on keys, so the steps below are numbered
+    again from 2.
   - **A worker is a real chat, hidden** from the list and search and deleted with its parent, as
     T3 Code and Codex make each worker a thread with a parent. It reuses the runner, the cards,
     the worktree, Undo and usage, you can open one to see what it did, and Running's tree comes
@@ -1190,26 +1191,19 @@ that.
     subagents and one level (`agents.max_threads`, `max_depth`); Claude Code 20 subagents at once
     by most accounts and 200 a session, refusing past the cap; its workflows 16 at once, the rest
     waiting; T3 Code shows no cap; Cursor 8 cloud agents on Pro.
-  - **Codex's own subagents stay on** in chats at work until step 4 shows them.
-- **2. `hand_off` on models on keys** (one or two pull requests). The tool pockagent serves, as it
-  serves `start_chat`: a brief, and optionally a model (a cheaper one by default, set in Settings)
-  and a shape for the answer. Each worker is a fresh agent loop with the brief, the parent's tools
-  under the parent's mode, and its cards in the parent. It returns the worker's last message, or
-  the answer in the shape asked for. Several in one step run at once up to the caps above. Its
-  cost counts toward the chat's usage and spending limit. Named after the "Hand off:" rows, and
-  shown as Claude Code's subagents are (`HandOffCall`, HISTORY.md).
-- **3. `hand_off` to Claude Code or Codex** (one or two pull requests). For work in the chat's
+  - **Codex's own subagents stay on** in chats at work until step 3 shows them.
+- **2. `hand_off` to Claude Code or Codex** (one or two pull requests). For work in the chat's
   folder, each worker that edits in a worktree of its own, so two never change the same files.
   A long one keeps the reply open (above). With it, a Running page in ⌘K: the same list as the
   right panel's Running tab (below), before the panel exists.
-- **4. Codex's subagents shown and kept alive** (one or two pull requests). Codex's model starts
+- **3. Codex's subagents shown and kept alive** (one or two pull requests). Codex's model starts
   its own (`spawnAgent`, then `wait`), each a thread with `parentThreadId`, and pockagent shows
   only their tool calls: the `collabAgentToolCall` and `subAgentActivity` items, their nicknames
   and states are dropped. Show them as Claude Code's are (step 1, built). And pockagent closes
   `codex app-server` at `turn/completed`, which ends a subagent or a background terminal still
   running; keep it open while one runs, as for Claude Code. Listing and stopping terminals needs
   `experimentalApi: true`. Run `pnpm harness:check` and move to Codex 0.180 first.
-- **5. Wider waits** (a pull request each). Carry on when a pull request gets a comment or a
+- **4. Wider waits** (a pull request each). Carry on when a pull request gets a comment or a
   review, conflicts with its base, or merges or closes, as T3 Code's `watch_pull_request` wakes a
   thread, staying on until the chat stops watching. Monitor and ScheduleWakeup for Claude Code
   (Carry on when done, the rest, above).
@@ -1218,7 +1212,7 @@ that.
   `t3_thread_send`, Claude Code's `SendMessage`, Codex's `sendInput`), and more than one level
   with a cap.
 - **The right panel's Running tab** (with the right panel, after full app mode; the ⌘K page of
-  step 3 first):
+  step 2 first):
   - **Needs you,** first: every card waiting anywhere, in amber, opening where it waits.
   - **This chat:** its reply's workers, ours and the harness's, as a tree, each with its model,
     state, time, cost and Stop; then its background commands, the chats it started and whether it

@@ -366,6 +366,12 @@ export interface Chat extends Timestamps {
    */
   startedFrom: string | null
   /**
+   * A worker a reply handed work to (hand_off): the call in its parent's reply (`startedFrom`) that
+   * started it, by ID. Hidden from the chat list and search, and deleted with its parent. Null
+   * for any other chat.
+   */
+  handOff: string | null
+  /**
    * The Claude Code session it works in (9.12), to carry on, and the reply it got to: a send that
    * follows that reply carries on; an edit or a retry before it starts a new one.
    */
@@ -949,9 +955,10 @@ export interface ToolPart {
  * its own, which knows only its brief and answers with one message.
  */
 export interface SubagentRun {
-  /** Its model as Claude Code names it: `claude-sonnet-5-5`. */
+  /** Its model as Claude Code names it (`claude-sonnet-5-5`), or a worker's model's name. */
   model?: string
-  state?: 'running' | 'completed' | 'failed' | 'stopped'
+  /** `queued`: a worker waiting its turn past the caps (shared/hand-offs.ts). */
+  state?: 'queued' | 'running' | 'completed' | 'failed' | 'stopped'
   /** When it started, for the time while it runs. */
   startedAt?: number
   /** How long it ran, once it ended, or so far at its latest progress. */
@@ -971,6 +978,15 @@ export interface SubagentRun {
   answer?: string
   /** Claude Code said which task it is, so Stop can reach it (`Query.stopTask`). */
   stoppable?: true
+  /** A worker's chat (hand_off), hidden from the list, to open and see what it did. */
+  chatId?: string
+  /**
+   * A worker's usage, priced as its model was: it counts toward the chat's spend (chat info), and
+   * the row shows its cost.
+   */
+  usage?: TokenUsage
+  /** A worker read outside text (9.19): its answer is outside text to the reply, as a page is. */
+  outside?: true
 }
 
 /**

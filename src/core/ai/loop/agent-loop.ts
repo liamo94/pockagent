@@ -278,14 +278,26 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
     }
 
     // Run the tools and send the results back. 3. Then loop. Once stopped, the rest never run: they
-    // stay calls that didn't, rather than failing one by one.
-    const results: ToolResultPart[] = []
+    // stay calls that didn't, rather than failing one by one. One at a time, in order, except those
+    // that run alongside (hand_off's workers: fan-out): each starts and the next goes on without
+    // waiting, and the results all go back together, in the calls' order (fan-in).
+    // A call that throws (not one that fails: the store, say) ends the reply as it always did, but
+    // only once the calls running alongside have ended, so no worker is left running on its own.
+    const results: Promise<ToolResultPart | null>[] = []
+    let threw: { error: unknown } | null = null
     for (const call of reply.calls) {
-      if (run.signal.aborted) return { usage, steps: step, finishReason: null }
-      results.push(await runTool(run, call, onEvent, read))
+      if (run.signal.aborted || threw) break
+      const running = runTool(run, call, onEvent, read).catch((error: unknown) => {
+        threw ??= { error }
+        return null
+      })
+      results.push(running)
+      if (!run.tools.find((t) => t.name === call.toolName)?.alongside) await running
     }
+    const settled = (await Promise.all(results)).filter((r): r is ToolResultPart => r !== null)
+    if (threw) throw (threw as { error: unknown }).error
     if (run.signal.aborted) return { usage, steps: step, finishReason: null }
-    if (results.length > 0) messages.push({ role: 'tool', content: results })
+    if (settled.length > 0) messages.push({ role: 'tool', content: settled })
   }
 }
 
@@ -559,12 +571,14 @@ async function runTool(
   let allowedBy: AllowedBy = 'no-ask'
   // One that doesn't ask asks after outside text if it says so (remember, 9.21), the chat's earlier
   // replies' too.
-  const outside = read.outside || (!!tool.asksAfterOutside && !!run.outsideEarlier)
+  const afterOutside =
+    typeof tool.asksAfterOutside === 'function' ? tool.asksAfterOutside(call.input) : !!tool.asksAfterOutside
+  const outside = read.outside || (afterOutside && !!run.outsideEarlier)
   // Or this call asks, though the tool doesn't always (start_chat, for a chat that could do more):
   // every time, whatever you allowed, saying what it would do.
   const askedFor = await tool.asksFor?.(call.input)
   const asksForCall = !!askedFor
-  const asks = tool.needsApproval || asksForCall || (!!tool.asksAfterOutside && outside)
+  const asks = tool.needsApproval || asksForCall || (afterOutside && outside)
   if (asks) {
     // What allowing it in the chat covers; input with nothing to allow fails here, before asking.
     let scope: string | undefined
@@ -611,6 +625,9 @@ async function runTool(
     // Already checked against the schema by the SDK.
     const output = await tool.execute(call.input, {
       signal: run.signal,
+      toolCallId,
+      readOutside: read.outside,
+      broughtOutside: () => void (read.outside = true),
       ...(run.signIn && { signIn: run.signIn }),
       ...(run.messageId && { reply: { chatId: run.chatId, messageId: run.messageId } }),
     })

@@ -76,6 +76,12 @@ import { pastLimitMessage } from '@shared/spending'
 import { runAgent, toSdkTools, type AgentEvent } from '../ai/loop/agent-loop'
 import { askAside, callFor, type RequestsInFlight, type SideAnswer } from '../ai/side-question'
 import { PROMPTS } from '../ai/prompts'
+import { finalText, handOffTool, type HandOffGate, type HandOffInput, type WorkerEnd } from '../ai/tools/hand-off'
+import { CHAT_TOOLS, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
+import { HAND_OFF_TOOL, isWorker } from '@shared/hand-offs'
+import { pickSmallModel } from '@shared/model-picks'
+import { textParts } from '@shared/message-parts'
+import type { NamedModel } from '@shared/named-model'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { refuseAll, type ApprovalAnswer, type Approver } from '../ai/tools/approval'
 import type { Tool, ToolRegistry } from '../ai/tools/tool'
@@ -203,6 +209,34 @@ export interface RunnerDeps {
   worktrees?: Worktrees
   /** Your spending limits (14.4): past one, a background task stops before its next step. */
   spending?: Pick<SpendingGate, 'stops'>
+  /** The caps on workers (hand_off), one gate for the app. Without it, no model gets hand_off. */
+  handOffs?: HandOffGate
+  /** The model a name picks (start_chat's pickNamedModel), for hand_off's `model`. */
+  pickModel?: (name: string, chat: Chat) => Promise<NamedModel>
+}
+
+/**
+ * A worker's run (hand_off): the reply in its parent that handed off to it, and what it may do,
+ * which is never more than that reply could.
+ */
+interface WorkerLink {
+  parentId: string
+  /** The hand_off call in the parent's reply: its row, and the prefix of the worker's calls there. */
+  handOffId: string
+  /** The tools the parent's reply had, by name: the worker gets no other. */
+  tools: Set<string>
+  /** The parent's reply could search the web with its provider's search. */
+  search: boolean
+  /** The parent's reply had read outside text (9.19) when it handed off: the worker starts as having. */
+  readOutside: boolean
+  /** The parent's chat held outside text from earlier replies, which tools like remember ask after. */
+  outsideEarlier: boolean
+  /** Its cards are the parent's: asked in the parent, under the parent's allowances. */
+  approve: Approver
+  /** Shows its calls, and how it's getting on, in the parent's reply. */
+  mirror: (event: AgentEvent) => void
+  /** It reached its step limit, and ended with what it had. */
+  hitLimit?: boolean
 }
 
 interface Run {
@@ -254,6 +288,8 @@ interface Run {
   carriesOn?: boolean
   /** The switch use_worktree asked for (15.11), the latest call's: applied once the reply ends. */
   switchTo?: SwitchRequest
+  /** A worker's run (hand_off), for its parent's reply. */
+  worker?: WorkerLink
 }
 
 /** How one reply of a run goes. */
@@ -291,6 +327,14 @@ interface LiveReply {
   model: ModelRef
   /** Its tool calls so far, by ID: when each started and who let it run, for the tool log. */
   tools: Map<string, { startedAt: number; allowedBy: AllowedBy | null; logged?: true }>
+  /** Its events, as the agent loop sends them: a worker's run shows its calls here (hand_off). */
+  onEvent?: (event: AgentEvent) => void
+  /** The steps of a reply it picks up after (a Retry, a Continue), which its own steps go on from. */
+  stepsBefore?: number
+  /** A worker's reply (hand_off): its calls are logged in its parent's, whose allowances ran them. */
+  unlogged?: true
+  /** The model each of its workers' calls ran on (hand_off), by the call's ID, for the tool log. */
+  toolModels?: Map<string, ModelRef>
 }
 
 /** How one go at the agent loop turned out. Whether you stopped it is read from the run's signal. */
@@ -335,6 +379,30 @@ function continued(reply: TokenUsage, more: TokenUsage): TokenUsage {
   delete usage.contextTokens
   return usage
 }
+
+/** How long a stopped reply waits for its workers to save before it carries on without them. */
+const WORKER_STOP_WAIT = 2000
+
+/** The most of a worker's call's output its parent's reply keeps: the rest is in the worker's chat. */
+const MIRRORED_OUTPUT = 2000
+
+/** A worker's call's output, cut for its row in the parent's reply. */
+function cutOutput(output: unknown): unknown {
+  const text = typeof output === 'string' ? output : JSON.stringify(output)
+  if (text === undefined || text.length <= MIRRORED_OUTPUT) return output
+  return `${text.slice(0, MIRRORED_OUTPUT)}… (the rest is in the worker’s chat)`
+}
+
+/**
+ * The tools a worker (hand_off) may have of its parent's: not hand_off (one level deep), not
+ * make_image, and of the tools for your chats only finding and reading them. The rest act on chats
+ * you see, or wait.
+ */
+const forWorkers = (name: string): boolean =>
+  name !== HAND_OFF_TOOL &&
+  // Its picture would be kept with the worker's reply, where no one sees it.
+  name !== MAKE_IMAGE_TOOL &&
+  (!CHAT_TOOLS.includes(name) || name === FIND_CHATS_TOOL || name === READ_CHAT_TOOL)
 
 /**
  * Runs one reply for a chat: builds the context, runs the agent loop, and saves what comes back
@@ -430,6 +498,9 @@ export class ChatRunner {
   async stopForSleep(wait = 2000): Promise<string[]> {
     const stopped: string[] = []
     for (const [chatId, run] of this.runs) {
+      // A worker goes with its parent's reply, which stops it: saved as stopped, not to carry on by
+      // itself after the Mac wakes, with nothing waiting for its answer.
+      if (run.worker) continue
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
@@ -540,6 +611,7 @@ export class ChatRunner {
       editsOnly,
       whenEnded,
       carriesOn,
+      worker,
     }: {
       continuing?: Message
       resuming?: Message
@@ -550,9 +622,11 @@ export class ChatRunner {
       editsOnly?: Run['editsOnly']
       whenEnded?: Run['whenEnded']
       carriesOn?: boolean
+      worker?: WorkerLink
     } = {},
   ): void {
     const run = this.begin(chatId, { type: 'replying' })
+    run.worker = worker
     run.quick = quick
     run.model = model
     run.asksFirst = asksFirst
@@ -565,8 +639,9 @@ export class ChatRunner {
       : this.reply(chatId, run, { continuing, ...(resuming && { resuming }) })
     void replying
       .catch(async (error) => {
-        // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat stuck.
-        this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
+        // Something failed outside the model call (e.g. the database). Say so, and don't leave the chat
+        // stuck. A worker's failure is its hand_off's to say, on its row.
+        if (!worker) this.deps.emit({ type: 'toast', kind: 'error', message: describeError(error), chatId })
         await this.abandon(run.replies, describeError(error))
         return null
       })
@@ -765,6 +840,13 @@ export class ChatRunner {
     const { signal } = run.controller
     const saved = await store.getChat(chatId)
     if (!saved) return null
+    // A worker's chat only ever runs for the hand_off that made it: anything else (a Retry, a message
+    // sent there, carrying on after sleep) would run it without its parent's limits.
+    if (isWorker(saved) && !run.worker) {
+      throw new Error(
+        'This is a worker’s chat: it only shows what the worker did. Carry on in the chat that handed off to it.',
+      )
+    }
     // Retry on a failed reply whose tools ran: it's in the chat again with only those, so the model
     // is sent them and goes on, and the new text is added to it.
     const resuming =
@@ -860,7 +942,18 @@ export class ChatRunner {
     // A Retry's steps go on from the ones it picked up after, so its tools' steps don't repeat them.
     // A cut-off reply carries on its last step, so its words go on in the same part.
     const stepsBefore = continuing && !resuming ? Math.max(0, lastStep(message.parts) - 1) : lastStep(message.parts)
-    const onEvent = this.streamTo(chatId, live, stepsBefore)
+    const streamed = this.streamTo(chatId, live, stepsBefore)
+    // A worker's calls and progress show in its parent's reply too (hand_off).
+    const worker = run.worker
+    const onEvent = worker
+      ? (event: AgentEvent): void => {
+          streamed(event)
+          worker.mirror(event)
+        }
+      : streamed
+    live.onEvent = onEvent
+    live.stepsBefore = stepsBefore
+    if (worker) live.unlogged = true
 
     // A web MCP server that wants you to sign in (9.7): a card in the reply, and the chat needs you,
     // until you sign in (it carries on with the server), skip it, or stop. True once signed in.
@@ -942,7 +1035,8 @@ export class ChatRunner {
       })
 
     // Claude Code working in the folder (9.12) gets the folder's .mcp.json servers too: asked first.
-    if (working) {
+    // A worker asks nothing nobody would see: it goes without servers not answered for yet.
+    if (working && !worker) {
       const pending = this.deps.folderServers?.(chat)
       if (pending) await askFolderServers(pending)
     }
@@ -950,9 +1044,10 @@ export class ChatRunner {
     // here (9.7); one that can't start is left out, and a toast says why.
     // Not when the chat or its model has MCP servers off (12.22).
     if (this.deps.providers.takesTools?.(model) !== false && this.has('mcp', model, chat)) {
-      const pending = this.deps.folderServers?.(chat)
+      const pending = worker ? null : this.deps.folderServers?.(chat)
       if (pending) await askFolderServers(pending)
       for (const failed of (await this.deps.prepareTools?.(chat)) ?? []) {
+        if (worker) continue
         if (failed.signIn && this.deps.signIn) await askSignIn(failed)
         else {
           emit({
@@ -963,13 +1058,30 @@ export class ChatRunner {
         }
       }
     }
-    const tools = this.toolsFor(model, chat)
+    let tools = this.toolsFor(model, chat)
     // A long document goes as its outline, for the model to search (9.18): then it gets the tools.
     const over = searchOver((await this.infoOf(model))?.limits)
     if (tools.length > 0 && branch.some((m) => m.attachments.some((a) => isSearched(a, over))))
       tools.push(...this.documentTools(chat.id))
     // The project's knowledge folder (14.9), for a model that takes tools, as long documents' are.
     if (tools.length > 0) tools.push(...(this.deps.knowledgeTools?.(chat) ?? []))
+    // A worker gets no tool its parent's reply didn't have (never wider), and none of the chat
+    // tools that act or wait, which belong to a chat you see: only finding and reading chats.
+    if (worker) tools = tools.filter((t) => worker.tools.has(t.name) && forWorkers(t.name))
+    // hand_off (Agents that hand off work, step 2): a reply on a model on your keys hands pieces of
+    // work to workers. Never a worker's own: one level deep.
+    if (!worker && this.handsOff(chat, model, tools.length)) {
+      tools.push(
+        this.handOffFor(
+          chat,
+          run,
+          live,
+          () => tools,
+          () => !!search,
+          () => outsideEarlier,
+        ),
+      )
+    }
 
     const label: RequestLabel = { kind: continuing ? 'continue' : 'reply', chatId, messageId: message.id }
     // The chat's level, unless its model can't think (or takes only some levels: Claude Code).
@@ -992,25 +1104,33 @@ export class ChatRunner {
     }
     // A harness's own (Claude Code's WebFetch, an MCP server's) count by name: no tool of ours stands behind them.
     const broughtOutside = (p: MessagePart): boolean =>
-      p.type === 'tool' &&
-      p.state === 'done' &&
-      (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName, p.input) : readsOutside(p.toolName, p.input)))
+      workerRead(p) ||
+      (p.type === 'tool' &&
+        p.state === 'done' &&
+        (!!p.provider || (p.harness ? harnessReadsOutside(p.toolName, p.input) : readsOutside(p.toolName, p.input))))
+    // A worker's answer brings outside text in if the worker read some (hand_off).
+    const workerRead = (p: MessagePart): boolean =>
+      p.type === 'tool' && p.state === 'done' && !p.harness && !!p.subagent?.outside
     // A chat this one started and waited on, whose last message pockagent passes on (carry-on.ts),
     // brought outside text in if its reply did: the reply it wakes has read it, as after read_chat.
     const passedOn = (m: Message): boolean => !!m.attachments?.some((a) => a.chat?.outside)
     const asked = branch.findLast((m) => m.role === 'user')
     const passedOut = !!asked && passedOn(asked)
-    const readOutside = !!resuming?.parts.some(broughtOutside) || passedOut
+    const readOutside = !!resuming?.parts.some(broughtOutside) || passedOut || !!worker?.readOutside
     // Earlier replies' outside text is sent again, and a page you attached is outside text too: the
     // remember tool asks after either, since memory goes into every chat (Review 4).
-    const outsideEarlier = branch.some(
-      (m) =>
-        m.id !== resuming?.id &&
-        (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page') || passedOn(m)),
-    )
+    // A worker's brief was written with its parent's chat in view, so it counts that chat's too.
+    const outsideEarlier =
+      !!worker?.outsideEarlier ||
+      branch.some(
+        (m) =>
+          m.id !== resuming?.id &&
+          (m.parts.some(broughtOutside) || !!m.attachments?.some((a) => a.kind === 'page') || passedOn(m)),
+      )
     // What a harness's own call that never asks (ours, 'no-ask') still asks after.
     const earlierOutside = readOutside || outsideEarlier
-    const search = this.searchFor(chat, model)
+    // A worker searches only if its parent's reply could.
+    const search = worker && !worker.search ? null : this.searchFor(chat, model)
     // Asked between steps once the reply reaches its step limit (9.5): a card in the reply, and the
     // chat says it needs you, until you answer or stop it.
     const askToKeepGoing = (steps: number): Promise<boolean> =>
@@ -1042,6 +1162,11 @@ export class ChatRunner {
         // Away from it (a background task, say), you're told it's waiting (9.14).
         if (!this.deps.statuses.isSeen(chatId)) this.deps.onStepLimit?.(chatId, steps)
       })
+    // A worker's card would be in a chat nobody looks at: it ends with what it has (WorkerEnd.hitLimit).
+    const workerLimit = async (): Promise<boolean> => {
+      if (worker) worker.hitLimit = true
+      return false
+    }
     const takeSteers = (): string | null => run.steers.splice(0).join('\n\n') || null
     const { work, snapshot } = working
       ? await this.workFor(
@@ -1132,18 +1257,20 @@ export class ChatRunner {
       ...(work && { work }),
       ...(makeRoom && { makeRoom }),
       ...(web && { web }),
-      // A background task gets more steps before it asks (9.14), and stops past your limit (14.4).
-      ...(run.task && { maxSteps: TASK_STEPS }),
-      ...(run.task && this.deps.spending && { beforeStep: this.pastLimitStops(model) }),
+      // A background task gets more steps before it asks (9.14), and stops past your limit (14.4), as
+      // does a worker, which runs while nobody watches it.
+      ...((run.task || worker) && { maxSteps: TASK_STEPS }),
+      ...((run.task || worker) && this.deps.spending && { beforeStep: this.pastLimitStops(model) }),
+      ...(worker && { approve: worker.approve }),
       model,
       reasoning,
       readOutside,
       outsideEarlier,
       search,
-      askToKeepGoing,
+      askToKeepGoing: worker ? workerLimit : askToKeepGoing,
       takeSteers,
       tools,
-      askSignIn,
+      ...(!worker && { askSignIn }),
       ...(asking && held ? { output: asking } : {}),
     }
     let sent = shaped(context)
@@ -1285,8 +1412,11 @@ export class ChatRunner {
       maxSteps,
       makeRoom,
       beforeStep,
+      approve,
     }: {
       model: ModelRef
+      /** Whom its calls ask: a worker's asks its parent (hand_off). */
+      approve?: Approver
       /** Before each later step: a background task stops once it's past your spending limit (14.4). */
       beforeStep?: () => Promise<void>
       tools: Tool[]
@@ -1325,7 +1455,7 @@ export class ChatRunner {
           model: this.deps.requestsInFlight ? this.deps.requestsInFlight.wrap(made, chatId, model) : made,
           ...context,
           tools,
-          approve: this.deps.approve,
+          approve: approve ?? this.deps.approve,
           signal: run.controller.signal,
           reasoning,
           ...(output ? { output } : {}),
@@ -1970,7 +2100,7 @@ export class ChatRunner {
    * the call's own state; a call the reply left unfinished goes as stopped.
    */
   private logTool(reply: LiveReply, part: ToolPart | undefined, outcome?: ToolOutcome): void {
-    if (!part) return
+    if (!part || reply.unlogged) return
     const known = reply.tools.get(part.toolCallId) ?? { startedAt: Date.now(), allowedBy: null }
     if (known.logged) return
     const ended: ToolOutcome =
@@ -1984,7 +2114,7 @@ export class ChatRunner {
       messageId: reply.messageId,
       toolCallId: part.toolCallId,
       toolName: part.toolName,
-      model: reply.model,
+      model: reply.toolModels?.get(part.toolCallId) ?? reply.model,
       input: part.input,
       output: output === null ? null : output.slice(0, TOOL_OUTPUT_KEPT),
       outputLength: output?.length ?? 0,
@@ -2019,7 +2149,7 @@ export class ChatRunner {
     // The marker's line, but not in a quick answer, a background task or a reply with a set shape,
     // where nobody would see the note or it would break the shape.
     const shaped = !!messages.findLast((m) => m.role === 'user')?.format
-    const context = await this.contextOf(chat, messages, !run.quick && !run.task && !shaped)
+    const context = await this.contextOf(chat, messages, !run.quick && !run.task && !run.worker && !shaped)
     run.offersLink = context.offersLink
     // The model sees its cut-off reply, then a request to go on that you never see.
     if (continuing) {
@@ -2391,7 +2521,287 @@ export class ChatRunner {
   private toolTokens(chat: Chat, model: ModelRef): number {
     const tools = this.toolsFor(model, chat)
     if (tools.length === 0) return 0
-    return estimateToolTokens([...tools, ...(this.deps.knowledgeTools?.(chat) ?? [])])
+    const handOff = this.handsOff(chat, model, tools.length) ? [this.handOffDefinition] : []
+    return estimateToolTokens([...tools, ...(this.deps.knowledgeTools?.(chat) ?? []), ...handOff])
+  }
+
+  /** hand_off as the model sees it, for estimating what its definition adds to a request. */
+  private get handOffDefinition(): Tool {
+    const gate = this.deps.handOffs!
+    const never = (): never => {
+      throw new Error('Only its definition is read.')
+    }
+    return handOffTool({
+      gate,
+      lane: gate.lane(),
+      workers: { pickModel: never, mayStart: never, queued: never, run: never },
+    })
+  }
+
+  /**
+   * Whether a reply on `model` in `chat` gets hand_off (Agents that hand off work, step 2): a model
+   * on your keys that takes tools (`tools` of them already), in a chat that keeps what it does (not
+   * temporary) and isn't itself a worker, with Hand off on. Claude Code and Codex hand off in a
+   * later step.
+   */
+  private handsOff(chat: Chat, model: ModelRef, tools: number): boolean {
+    return (
+      !!this.deps.handOffs &&
+      tools > 0 &&
+      !chat.temporary &&
+      !isWorker(chat) &&
+      !HARNESSES.includes(providerKind(model.providerId)) &&
+      this.has('workers', model, chat)
+    )
+  }
+
+  /**
+   * hand_off for one reply: its workers count in the reply's own lane, show in its parts, and stop
+   * with it. `tools` and `searches` are what the reply has, read when a worker starts.
+   */
+  private handOffFor(
+    chat: Chat,
+    run: Run,
+    live: LiveReply,
+    tools: () => Tool[],
+    searches: () => boolean,
+    outsideEarlier: () => boolean,
+  ): Tool {
+    const gate = this.deps.handOffs!
+    const subagent = (toolCallId: string, change: Partial<SubagentRun>): void =>
+      live.onEvent?.({ type: 'subagent', toolCallId, change })
+    const modelFor = async (name: string | undefined): Promise<ModelRef> => {
+      const models = await this.deps.providers.models()
+      if (name?.trim()) {
+        const named = this.deps.pickModel
+          ? await this.deps.pickModel(name, chat)
+          : { error: `There’s no model called ${name}.` }
+        if ('error' in named) throw new Error(named.error)
+        if (HARNESSES.includes(providerKind(named.model.providerId))) {
+          throw new Error(
+            `Workers run on models on the user’s keys for now, not ${named.name}. Leave out \`model\`, or name one of those.`,
+          )
+        }
+        return named.model
+      }
+      return defaultModel(models)
+    }
+    // Settings' hand-off model while it's still connected and on a key; else the cheap one beside
+    // the chat's, as titles use, if it takes tools (the worker has the reply's), or the chat's own.
+    const defaultModel = (models: ModelInfo[]): ModelRef => {
+      const set = this.deps.settings.settings.handOffModel
+      const usable = set && !HARNESSES.includes(providerKind(set.providerId)) && models.some((m) => sameModel(m, set))
+      if (usable) return set
+      const small = pickSmallModel(models, chat.model)
+      const info = models.find((m) => sameModel(m, small))
+      const callsTools = this.deps.providers.takesTools?.(small) !== false && info?.capabilities?.tools !== false
+      return callsTools ? small : chat.model
+    }
+    return handOffTool({
+      gate,
+      lane: gate.lane(),
+      workers: {
+        pickModel: async (name) => ({ name: modelName(await this.deps.providers.models(), await modelFor(name)) }),
+        // On a model it names, as start_chat does, when Settings → Tools says to ask first.
+        asksFor: async ({ task, model }) => {
+          if (!model?.trim() || !this.deps.settings.settings.askBeforeOtherModel) return false
+          const models = await this.deps.providers.models()
+          const target = await modelFor(model).catch(() => null)
+          if (!target || sameModel(target, defaultModel(models))) return false
+          return `Hand off “${task.trim() || 'a task'}” to a worker on ${modelName(models, target)}`
+        },
+        mayStart: async ({ model }) => {
+          const past = await this.deps.spending?.stops((await modelFor(model)).providerId)
+          if (past) throw new Error(pastLimitMessage(past).replace('so it didn’t go', 'so the worker didn’t start'))
+        },
+        queued: (toolCallId) => subagent(toolCallId, { state: 'queued' }),
+        run: async (ask, context) =>
+          this.runWorker({ chat, run, live }, ask, await modelFor(ask.model), {
+            handOffId: context.toolCallId!,
+            signal: context.signal,
+            readOutside: !!context.readOutside,
+            outsideEarlier: outsideEarlier(),
+            broughtOutside: () => context.broughtOutside?.(),
+            tools: tools(),
+            search: searches(),
+          }),
+      },
+    })
+  }
+
+  /**
+   * Makes a worker's chat (hidden, deleted with its parent) with the brief as its message, runs its
+   * reply to the end, and says how it ended. Its calls and cards show in the parent's reply, under
+   * the hand_off's row; Stop on that row, or on the parent, stops it.
+   */
+  private async runWorker(
+    parent: { chat: Chat; run: Run; live: LiveReply },
+    ask: HandOffInput & { schema?: ReplyFormat['schema'] },
+    model: ModelRef,
+    how: {
+      handOffId: string
+      signal: AbortSignal
+      readOutside: boolean
+      outsideEarlier: boolean
+      broughtOutside: () => void
+      /** The parent's reply's tools. */
+      tools: Tool[]
+      search: boolean
+    },
+  ): Promise<WorkerEnd> {
+    const { store, statuses } = this.deps
+    const { chat, live } = parent
+    const { handOffId } = how
+    const startedAt = Date.now()
+    const show = (change: Partial<SubagentRun>): void =>
+      live.onEvent?.({ type: 'subagent', toolCallId: handOffId, change })
+    // Its chat: as the parent's reply has it where that matters to its tools (the folder, for the
+    // project's knowledge; the tools and servers turned off), and nothing of the conversation. Its
+    // own system prompt, not your instructions, which are for talking to you; no memory.
+    const made = await store.createChat(model, {
+      systemPrompt: PROMPTS.worker,
+      reasoning: chat.reasoning,
+      folder: chat.folder,
+      webSearch: chat.webSearch,
+      tools: chat.tools,
+      mcpOff: chat.mcpOff,
+      worksInFolder: false,
+      startedFrom: chat.id,
+      handOff: handOffId,
+    })
+    statuses.hide(made.id)
+    await store.updateChat(made.id, { title: ask.task.trim() || 'Worker', titleSource: 'user', usesMemory: false })
+    await store.addMessage({
+      chatId: made.id,
+      role: 'user',
+      parts: textParts(ask.brief.trim()),
+      ...(ask.schema && { format: { name: 'answer', schema: ask.schema } }),
+    })
+    const price = await this.priceOf(model)
+    const name = modelName(await this.deps.providers.models(), model)
+    show({ state: 'running', startedAt, chatId: made.id, model: name, stoppable: true })
+
+    // Its calls show under the row, with IDs of their own there: a local model's server numbers its
+    // calls call_0 in every chat, and two workers' would meet.
+    const mirrored = (id: string): string => `${handOffId}~${id}`
+    const handOffStep = this.toolPart(live, handOffId)?.step ?? 1
+    let usage: TokenUsage | null = null
+    let calls = 0
+    // Whether it read outside text (9.19): then its answer is outside text to the parent's reply.
+    let outside = how.readOutside
+    const asked = new Map<string, { toolName: string; input: unknown; provider: boolean }>()
+    const readsOutside = (id: string): boolean => {
+      const call = asked.get(id)
+      if (!call) return false
+      if (call.provider) return true
+      const tool = how.tools.find((t) => t.name === call.toolName)
+      return typeof tool?.readsOutside === 'function' ? tool.readsOutside(call.input) : !!tool?.readsOutside
+    }
+    // Its words since its last model call, for the line on what it's doing.
+    let written = ''
+    // Once the parent has its answer (or stopped waiting), nothing more of it goes into the parent's
+    // reply, which may be saved by then.
+    let detached = false
+    const mirror = (event: AgentEvent): void => {
+      if (detached) return
+      if (event.type === 'tool-call') {
+        asked.set(event.toolCallId, { toolName: event.toolName, input: event.input, provider: !!event.provider })
+        if (event.provider && event.state === 'done') outside = true
+        calls++
+        // Logged with the parent's reply, whose allowances let it run, under the worker's model.
+        live.toolModels ??= new Map()
+        live.toolModels.set(mirrored(event.toolCallId), model)
+        live.onEvent?.({
+          ...event,
+          toolCallId: mirrored(event.toolCallId),
+          // The parent's stream adds the steps before its reply's own; the row's step is saved with them.
+          step: handOffStep - (live.stepsBefore ?? 0),
+          parent: handOffId,
+        })
+        show({ tools: calls })
+      } else if (event.type === 'tool-state') {
+        if (event.state === 'done' && readsOutside(event.toolCallId)) outside = true
+        // Its output is kept whole in the worker's chat; the row shows the start of it, so a page
+        // it read isn't saved and sent twice.
+        const output = event.output === undefined ? {} : { output: cutOutput(event.output) }
+        live.onEvent?.({ ...event, ...output, toolCallId: mirrored(event.toolCallId) })
+      } else if (event.type === 'text') {
+        // What it's doing, in the latest line it wrote.
+        written += event.text
+        const line = written.split('\n').findLast((l) => l.trim())
+        if (line) show({ progress: line.trim().slice(0, 200) })
+      } else if (event.type === 'step-usage') {
+        written = ''
+        usage = usage ? sumUsage(usage, event.usage) : event.usage
+        show({ usage: withPrice(usage, price), tokens: usage.inputTokens + usage.outputTokens })
+      }
+    }
+    const approve: Approver = (request, signal, waiting) =>
+      this.deps.approve({ ...request, chatId: chat.id, toolCallId: mirrored(request.toolCallId) }, signal, waiting)
+
+    const link: WorkerLink = {
+      parentId: chat.id,
+      handOffId,
+      tools: new Set(how.tools.map((t) => t.name)),
+      search: how.search,
+      readOutside: how.readOutside,
+      outsideEarlier: how.outsideEarlier,
+      approve,
+      mirror,
+    }
+    // Stop on its row stops it alone; the parent's Stop stops it with the rest.
+    const stopper = async (toolCallId: string): Promise<boolean> => {
+      if (toolCallId !== handOffId || !this.runs.has(made.id)) return false
+      this.stop(made.id)
+      return true
+    }
+    parent.run.stoppers.add(stopper)
+    const stopAll = (): void => this.stop(made.id)
+    how.signal.addEventListener('abort', stopAll, { once: true })
+    try {
+      const finished = new Promise<ReplyEnded>((resolve) => {
+        this.start(made.id, { worker: link, whenEnded: resolve })
+        // Stopped before it began: it began anyway, so stop it now.
+        if (how.signal.aborted) stopAll()
+      })
+      // Stopped, the parent doesn't wait long for it to save (it could be starting MCP servers, which
+      // take no Stop): it saves in its own time.
+      const stopped = new Promise<'gone'>((resolve) => {
+        const gone = (): void => void setTimeout(() => resolve('gone'), WORKER_STOP_WAIT)
+        if (how.signal.aborted) gone()
+        else how.signal.addEventListener('abort', gone, { once: true })
+      })
+      const ended = await Promise.race([finished, stopped])
+      if (ended === 'gone') {
+        detached = true
+        show({ state: 'stopped', ms: Date.now() - startedAt, stoppable: undefined })
+        return { chatId: made.id, status: 'stopped', text: '' }
+      }
+      const message = ended?.message
+      const status = ended?.status ?? 'error'
+      const text = message ? finalText(message.parts) : ''
+      if (outside) how.broughtOutside()
+      const state = status === 'complete' ? 'completed' : status === 'stopped' ? 'stopped' : 'failed'
+      show({
+        state,
+        ms: Date.now() - startedAt,
+        answer: text,
+        ...(outside && { outside: true as const }),
+        ...(message?.usage && { usage: message.usage }),
+        stoppable: undefined,
+      })
+      return {
+        chatId: made.id,
+        status,
+        text,
+        ...(message?.error && { error: message.error }),
+        ...(link.hitLimit && { hitLimit: true }),
+      }
+    } finally {
+      detached = true
+      parent.run.stoppers.delete(stopper)
+      how.signal.removeEventListener('abort', stopAll)
+    }
   }
 
   /** The size of the next request in `chat`, which sends `context`. */

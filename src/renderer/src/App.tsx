@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Toaster } from '@/components/ui/sonner'
+import { Button } from '@/components/ui/button'
 import { EscStopsReading, ReadingPill } from '@/components/ReadingAloud'
 import { TitleTips } from '@/components/TitleTips'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { useShortcuts } from '@/hooks/useShortcuts'
 import { formatShortcut } from '@/lib/format'
-import { composerElement, hasAnyProvider, useBusy, useCurrentMessages, useStore } from '@/lib/store'
+import { composerElement, hasAnyProvider, useBusy, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
 import { addMessageFont } from '@/lib/fonts'
 import { TEXT_SIZE_TOASTER } from '@/lib/commands'
@@ -124,8 +125,30 @@ function TemporaryNote({ hidden }: { hidden?: boolean }) {
   )
 }
 
+/**
+ * In place of the composer in a worker's chat (hand_off): it only shows what the worker did, for
+ * the chat that handed off to it, which is where you carry on.
+ */
+function WorkerNote({ parentId }: { parentId: string | null }) {
+  const parent = useStore((s) => s.chats.find((c) => c.id === parentId) ?? null)
+  return (
+    <div className="mx-auto mb-3 flex w-full max-w-reading items-center gap-2 px-4 text-xs text-muted-foreground">
+      <span className="min-w-0 flex-1">
+        A worker’s chat: what it did for {parent ? `“${parent.title}”` : 'another chat'}. It asks for your answers
+        there.
+      </span>
+      {parent && (
+        <Button size="sm" variant="outline" onClick={() => useStore.getState().openChat(parent.id)}>
+          Back to that chat
+        </Button>
+      )}
+    </div>
+  )
+}
+
 function ChatView() {
   const messages = useCurrentMessages()
+  const chat = useCurrentChat()
   const chatId = useStore((s) => s.currentChatId)
   const busy = useBusy(chatId)
   const findOpen = useStore((s) => s.findOpen)
@@ -144,7 +167,7 @@ function ChatView() {
           the greeting (Liam: closing the chip pushed it down). With messages it takes its room. */}
       <div className={empty ? 'absolute inset-x-0 bottom-0' : 'relative'}>
         <ReadingPill />
-        <Composer busy={busy} chatId={chatId} />
+        {chat?.handOff ? <WorkerNote parentId={chat.startedFrom} /> : <Composer busy={busy} chatId={chatId} />}
       </div>
     </div>
   )

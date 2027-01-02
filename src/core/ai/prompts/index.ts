@@ -35,8 +35,15 @@ import structured from './structured.md?raw'
 import summary from './summary.md?raw'
 import title from './title.md?raw'
 import translate from './translate.md?raw'
+import worker from './worker.md?raw'
 
 export const PROMPTS = {
+  /**
+   * A worker's system prompt (hand_off): another model handed it a task, gets back only its final
+   * message, and can't be asked anything. In place of your custom instructions, which are for
+   * talking to you.
+   */
+  worker: worker.trim(),
   /**
    * In a chat linked to a folder whose model can't edit files (9.17): end a reply that needed
    * changes there with a marker, so pockagent can offer Claude Code. The same in each request.

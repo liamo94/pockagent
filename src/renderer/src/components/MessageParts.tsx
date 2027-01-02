@@ -15,6 +15,7 @@ import {
   WrenchIcon,
 } from 'lucide-react'
 import { formatSeconds, formatTokens } from '@shared/format'
+import { formatCost, totalUsage } from '@shared/usage-display'
 import { handOffTree, isHandOff, subagentModelName } from '@shared/hand-offs'
 import { latestLine } from '@shared/message-parts'
 import { foldKey } from '@shared/open-folds'
@@ -112,6 +113,9 @@ export function MessageParts({
   /** Offers Edit this on a made picture (14.7): only where the chat's composer is, not the quick answer view. */
   editsPictures?: boolean
 }) {
+  // A worker's chat (hand_off) only shows what it did: its cards are answered in the chat that
+  // handed off to it, where they show too.
+  const worker = useStore((s) => !!s.chats.find((c) => c.id === chatId)?.handOff)
   if (format) {
     const text = parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
     return (
@@ -135,7 +139,7 @@ export function MessageParts({
   const tree = handOffTree(
     parts,
     (p) =>
-      (streaming && p.state === 'awaiting-approval') ||
+      (streaming && !worker && p.state === 'awaiting-approval') ||
       isRemembered(p) ||
       !!actionOf(p) ||
       !!switchOf(p) ||
@@ -201,7 +205,7 @@ export function MessageParts({
               case 'tool':
                 // A call waiting for you asks where it is, while the reply is still running (9.1).
                 // A harness's question or plan has a card of its own.
-                return streaming && part.state === 'awaiting-approval' ? (
+                return streaming && !worker && part.state === 'awaiting-approval' ? (
                   questionsOf(part.toolName, part.input) ? (
                     <QuestionCard key={i} chatId={chatId} part={part} />
                   ) : part.harness && part.toolName === REQUEST_SECRET_TOOL ? (
@@ -704,6 +708,7 @@ const HandOffs = createContext<{
 })
 
 const SUBAGENT_STATE: Record<NonNullable<SubagentRun['state']>, string> = {
+  queued: 'Waiting its turn',
   running: 'Running',
   completed: 'Done',
   failed: 'Failed',
@@ -711,9 +716,10 @@ const SUBAGENT_STATE: Record<NonNullable<SubagentRun['state']>, string> = {
 }
 
 /**
- * A hand-off (Claude Code's Agent tool) with the subagent it started folded under it: its model,
- * how long it's taken, its tokens and tool calls, and while it runs, a line on what it's doing and
- * Stop for that one. Opened: its brief, its calls, and its answer.
+ * A hand-off (Claude Code's Agent tool, or hand_off on a model on your keys) with the subagent it
+ * started folded under it: its model, how long it's taken, its cost (a worker's) or tokens and its
+ * tool calls, and while it runs, a line on what it's doing and Stop for that one. Opened: its
+ * brief, its calls, its answer, and a worker's chat to open.
  */
 function HandOffCall({ fold, part, live }: { fold: string; part: ToolPart; live: boolean }) {
   const { chatId, messageId, parts, under } = useContext(HandOffs)
@@ -735,21 +741,27 @@ function HandOffCall({ fold, part, live }: { fold: string; part: ToolPart; live:
       : null
   const tools = sub.tools ?? calls.length
   const model = sub.model && subagentModelName(sub.model)
+  // A worker on your keys has a price; Claude Code's subagents only count tokens.
+  const cost = sub.usage ? totalUsage([sub.usage]).cost : null
+  const spent = cost !== null ? formatCost(cost) : null
   const label = running
     ? null
     : sub.state
       ? SUBAGENT_STATE[sub.state]
       : (!live && ENDED_STATE[part.state]) || TOOL_STATE[part.state]
-  // The row keeps room for what it was asked: its model and time there, the rest inside.
-  const meta = [model, time, label].filter(Boolean).join(' · ')
+  // The row keeps room for what it was asked: its model, time and cost there, the rest inside.
+  const meta = [model, time, spent, label].filter(Boolean).join(' · ')
   const counts = [
+    spent,
     sub.tokens ? `${formatTokens(sub.tokens)} tokens` : null,
     tools ? `${tools} tool ${tools === 1 ? 'call' : 'calls'}` : null,
   ].filter(Boolean)
   // What it's doing: the line its model writes, or else its latest call.
   const busy = calls.findLast((c) => c.part.state === 'running' || c.part.state === 'awaiting-approval')?.part
   const doing = sub.progress ?? busy?.summary
-  const brief = (part.input as { prompt?: unknown } | null)?.prompt
+  // hand_off's `brief`, Claude Code's `prompt`.
+  const input = part.input as { prompt?: unknown; brief?: unknown } | null
+  const brief = input?.brief ?? input?.prompt
   // Its answer, not the note a background one's call came back with.
   const answer = sub.answer ?? (sub.background ? undefined : part.output)
   return (
@@ -775,8 +787,20 @@ function HandOffCall({ fold, part, live }: { fold: string; part: ToolPart; live:
             )}
           </summary>
           <div className={cn(FOLD_BODY, 'selectable space-y-2')}>
-            {(model || counts.length > 0) && (
-              <div className="text-muted-foreground">{[model, ...counts].filter(Boolean).join(' · ')}</div>
+            {(model || counts.length > 0 || sub.chatId) && (
+              <div className="flex items-center gap-2 text-muted-foreground">
+                <span className="min-w-0 flex-1">{[model, ...counts].filter(Boolean).join(' · ')}</span>
+                {sub.chatId && (
+                  <Button
+                    size="xs"
+                    variant="ghost"
+                    title="The worker’s own chat, with everything it did"
+                    onClick={() => void useStore.getState().openChat(sub.chatId!)}
+                  >
+                    Open its chat
+                  </Button>
+                )}
+              </div>
             )}
             {typeof brief === 'string' && brief.trim() && (
               <div className="space-y-0.5">

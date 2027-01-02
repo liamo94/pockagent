@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { UsageEntry } from './types'
-import { costByChat, rangeStart, usageReport, whyNoCost } from './usage-report'
+import { chatOwner, costByChat, rangeStart, usageReport, whyNoCost } from './usage-report'
 
 const sonnet = { providerId: 'anthropic', modelId: 'claude-sonnet' } as const
 const haiku = { providerId: 'anthropic', modelId: 'claude-haiku' } as const
@@ -89,7 +89,7 @@ describe('costByChat (11.5)', () => {
       entry(day(4), { chatId: 't2', temporary: true }),
       entry(day(5), { chatId: 'gone', usage: cheap }),
     ]
-    const rows = costByChat(entries, (id) => ['a', 'b'].includes(id))
+    const rows = costByChat(entries, (id) => (['a', 'b'].includes(id) ? id : null))
     expect(rows.map((r) => [r.kind === 'chat' ? r.chatId : r.kind, r.calls, r.total.cost])).toEqual([
       ['temporary', 2, 6],
       ['a', 2, 3.3],
@@ -99,8 +99,24 @@ describe('costByChat (11.5)', () => {
   })
 
   it('counts a kept temporary chat as itself, calls from before it was kept too', () => {
-    const rows = costByChat([entry(day(1), { chatId: 'kept', temporary: true })], (id) => id === 'kept')
+    const rows = costByChat([entry(day(1), { chatId: 'kept', temporary: true })], (id) => (id === 'kept' ? id : null))
     expect(rows.map((r) => (r.kind === 'chat' ? r.chatId : r.kind))).toEqual(['kept'])
+  })
+
+  it('counts a worker’s calls under the chat that handed off to it (hand_off)', () => {
+    const chats = [
+      { id: 'parent', handOff: null, startedFrom: null },
+      { id: 'worker', handOff: 'call-1', startedFrom: 'parent' },
+      { id: 'orphan', handOff: 'call-2', startedFrom: 'gone' },
+    ]
+    const rows = costByChat(
+      [entry(day(1), { chatId: 'parent' }), entry(day(1), { chatId: 'worker' }), entry(day(1), { chatId: 'orphan' })],
+      chatOwner(chats),
+    )
+    expect(rows.map((r) => [r.kind === 'chat' ? r.chatId : r.kind, r.calls])).toEqual([
+      ['parent', 2],
+      ['deleted', 1],
+    ])
   })
 })
 

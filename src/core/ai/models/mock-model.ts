@@ -55,6 +55,8 @@ interface Scenario {
   failures?: number
   /** After `text`, ask for this tool (core/ai/tools/mock-tool.ts), when the request offers it. */
   toolCall?: { toolName: string; input: Record<string, unknown> }
+  /** More calls in the same step, after `toolCall`: several hand_offs at once. */
+  alsoCalls?: { toolName: string; input: Record<string, unknown> }[]
   /** Before `text`, search the web on Mock's side, as a provider's server tool does (9.4). */
   search?: string
 }
@@ -346,6 +348,19 @@ export const SCENARIOS: Record<string, Scenario> = {
     about: 'carries this chat on in a new one, in the background, with start_chat',
     text: 'I’ll carry this on in a new chat. ',
     toolCall: { toolName: 'start_chat', input: { message: 'tables', title: 'Carried on' } },
+  },
+  'hand-off': {
+    about:
+      'hands three pieces of work to workers at once with hand_off: one uses Mock’s tool, which asks you here; each shows as a row',
+    text: 'I’ll hand these off. ',
+    toolCall: {
+      toolName: 'hand_off',
+      input: { task: 'Look up “mangle”', brief: 'tool Look up what “mangle” means, and say it in a line.' },
+    },
+    alsoCalls: [
+      { toolName: 'hand_off', input: { task: 'Why the sky is blue', brief: 'think Why is the sky blue? Two lines.' } },
+      { toolName: 'hand_off', input: { task: 'Compound interest', brief: 'maths The compound interest formula.' } },
+    ],
   },
   'done-here': {
     about: 'marks this chat done with mark_chat_done, with Undo',
@@ -768,6 +783,15 @@ function mcpCall(message: string, tools: string[]): Scenario {
 function afterTool(results: Extract<LanguageModelV4Prompt[number], { role: 'tool' }>['content']): Scenario {
   const result = results.find((r) => r.type === 'tool-result')
   const output = result?.type === 'tool-result' ? result.output : undefined
+  // Workers' answers (hand_off): fanned in, one line each.
+  if (result?.type === 'tool-result' && result.toolName === 'hand_off') {
+    const lines = results.flatMap((r) =>
+      r.type === 'tool-result' && (r.output.type === 'text' || r.output.type === 'error-text')
+        ? [`- ${r.output.value.replace(/\s+/g, ' ').slice(0, 120)}`]
+        : [],
+    )
+    return { about: '', text: `The workers came back:\n\n${lines.join('\n')}` }
+  }
   if (output?.type === 'execution-denied') {
     return { about: '', text: `You said no, so I didn’t look it up. (I was told: “${output.reason ?? 'no'}”)` }
   }
@@ -867,8 +891,15 @@ async function* play(
   if (scenario.drop) throw new TypeError('terminated', { cause: new Error('other side closed') })
   yield { type: 'text-end', id: 'reply' }
   if (scenario.toolCall) {
-    const { toolName, input } = scenario.toolCall
-    yield { type: 'tool-call', toolCallId: `mock-${Date.now()}`, toolName, input: JSON.stringify(input) }
+    const calls = [scenario.toolCall, ...(scenario.alsoCalls ?? [])]
+    const at = Date.now()
+    for (const [i, { toolName, input }] of calls.entries())
+      yield {
+        type: 'tool-call',
+        toolCallId: i ? `mock-${at}-${i}` : `mock-${at}`,
+        toolName,
+        input: JSON.stringify(input),
+      }
   }
 
   const output = tokens(sent.join('') + (scenario.reasoning ?? ''))

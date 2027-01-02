@@ -1,5 +1,13 @@
 import { describe, expect, it } from 'vitest'
-import { applyDelta, applyPartUpdate, latestLine, messageText, PartsBuilder, partsToSave } from './message-parts'
+import {
+  applyDelta,
+  applyPartUpdate,
+  keptOfFailed,
+  latestLine,
+  messageText,
+  PartsBuilder,
+  partsToSave,
+} from './message-parts'
 import type { Message, MessagePart } from './types'
 
 describe('PartsBuilder and applyPartUpdate', () => {
@@ -134,5 +142,34 @@ describe('applyDelta', () => {
       { type: 'text', text: 'Otters hold hands.' },
       { type: 'source', url: 'https://a.example', title: 'A' },
     ])
+  })
+})
+
+describe('hand-offs in saved and failed replies', () => {
+  const tool = (id: string, state: 'done' | 'running', extra: object = {}): MessagePart => ({
+    type: 'tool',
+    toolCallId: id,
+    toolName: 'hand_off',
+    input: {},
+    state,
+    ...extra,
+  })
+
+  it('saves a worker still waiting its turn as stopped, like a running one', () => {
+    const saved = partsToSave([
+      tool('h1', 'running', { subagent: { state: 'queued', stoppable: true } }),
+      tool('h2', 'running', { subagent: { state: 'running' } }),
+    ])
+    expect(saved.map((p) => p.type === 'tool' && p.subagent)).toEqual([{ state: 'stopped' }, { state: 'stopped' }])
+  })
+
+  it('drops a worker’s finished calls when its hand-off didn’t finish', () => {
+    const kept = keptOfFailed([
+      tool('h1', 'done'),
+      tool('h1~a', 'done', { toolName: 'look_up', parent: 'h1' }),
+      tool('h2', 'running'),
+      tool('h2~a', 'done', { toolName: 'look_up', parent: 'h2' }),
+    ])
+    expect(kept.map((p) => p.type === 'tool' && p.toolCallId)).toEqual(['h1', 'h1~a'])
   })
 })

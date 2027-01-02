@@ -116,14 +116,15 @@ export function partsToSave(parts: MessagePart[]): MessagePart[] {
 }
 
 /**
- * A hand-off saved with the reply: a subagent still running when the reply ended was stopped with
- * it, and nothing can stop it after.
+ * A hand-off saved with the reply: a subagent still running (or a worker still waiting its turn)
+ * when the reply ended was stopped with it, and nothing can stop it after.
  */
 function endSubagent(part: MessagePart): MessagePart {
   if (part.type !== 'tool' || !part.subagent) return part
   const subagent = { ...part.subagent }
   delete subagent.stoppable
-  return { ...part, subagent: subagent.state === 'running' ? { ...subagent, state: 'stopped' } : subagent }
+  const over = subagent.state === 'running' || subagent.state === 'queued'
+  return { ...part, subagent: over ? { ...subagent, state: 'stopped' } : subagent }
 }
 
 /**
@@ -189,7 +190,11 @@ const isFinished = (p: ToolPart): boolean => p.state === 'done' || p.state === '
 /**
  * What a failed reply keeps (9.2): its finished tool calls, and what you sent between its steps
  * (9.5), which is yours and was read, in the order they came. Retry goes on from these, and later
- * requests send them.
+ * requests send them. A subagent's call goes with its hand-off: one whose hand-off didn't finish
+ * would show on its own, as if the reply had made it.
  */
-export const keptOfFailed = (parts: MessagePart[]): MessagePart[] =>
-  parts.filter((p) => (p.type === 'tool' && isFinished(p)) || p.type === 'steer')
+export function keptOfFailed(parts: MessagePart[]): MessagePart[] {
+  const kept = parts.filter((p) => (p.type === 'tool' && isFinished(p)) || p.type === 'steer')
+  const ids = new Set(kept.flatMap((p) => (p.type === 'tool' ? [p.toolCallId] : [])))
+  return kept.filter((p) => p.type !== 'tool' || !p.parent || p.parent === p.toolCallId || ids.has(p.parent))
+}

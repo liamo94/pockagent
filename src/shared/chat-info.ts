@@ -6,6 +6,7 @@ import { chatPdfs, textSwitch, type TextSwitch } from './pdf'
 import { tierAt, tierTimes } from './pricing'
 import type { AttachmentMeta, Chat, ChatInfo, Message, ModelPrice } from './types'
 import { formatCost, totalUsage } from './usage-display'
+import { chatUsages } from './hand-offs'
 
 /**
  * Chat info (⌘K → Chat info): what a chat is, what its next request would send, and what it has
@@ -264,7 +265,7 @@ function nextRequest(
 
 /** Every reply and summary added up, as the provider counted them. */
 function spent(messages: Message[]): InfoRow[] {
-  const total = totalUsage(messages.map((m) => m.usage))
+  const total = totalUsage(chatUsages(messages))
   if (total.inputTokens + total.outputTokens === 0) return [{ id: 'nothing', label: 'Nothing yet', value: '' }]
   const rows: InfoRow[] = [{ id: 'in', label: 'Tokens in', value: formatTokens(total.inputTokens) }]
   if (total.cachedInputTokens)

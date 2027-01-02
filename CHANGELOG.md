@@ -6,6 +6,12 @@ What's new in each version of pockagent, newest first.
 
 ### What works differently
 
+- A chat on your own API key can now hand pieces of work to workers: each gets a brief, works on a
+  cheaper model with a context of its own, and sends back its answer, so the pages it reads don't
+  fill your chat. Several run at once, each as a "Hand off: …" row with its model, time and cost,
+  and cards they need show in your chat. Open its chat from the row to see everything it did.
+  Workers are hidden from the chat list and search, count toward the chat's cost and spending limit,
+  and go when you delete the chat. Pick their model and how many run at once in Settings → Tools.
 - Ask a chat to hand something off and tell you what comes back ("have Codex review this and fix
   what it finds"), and it starts the other chat and stops, rather than waiting in its reply. The
   chat list, ⌘K and the menu bar say "Waiting on “Review #512” in Codex", in amber when the other

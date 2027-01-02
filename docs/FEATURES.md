@@ -866,11 +866,13 @@ Every command can have an in-window shortcut, changed in Settings, and ⌘K show
   a chat is replying, waiting, needs you or failed, and which chats it started.
   _Idea: delegating without waiting in the turn. The parent ends its turn, and something outside
   the model wakes it with the answer, since a model has no clock of its own._
-- **Subagents for every chat** (Later, Liam). Any chat, on any model, hands a piece of work to a
-  worker with its own context, a cheaper model or Claude Code or Codex, and gets the answer back
-  in the same reply, folded under the call with its cost. Each worker is a hidden chat you can
-  open; four run at once in a reply, two of them at most Claude Code or Codex, and the rest wait
-  their turn.
+- **Subagents for every chat** (partly shipped, Liam). Any chat, on any model, hands a piece of
+  work to a worker with its own context, a cheaper model or Claude Code or Codex, and gets the
+  answer back in the same reply, folded under the call with its cost. Each worker is a hidden chat
+  you can open; four run at once in a reply, two of them at most Claude Code or Codex, and the rest
+  wait their turn. Shipped for chats on API keys (`hand_off`): workers on a model on your keys,
+  with the parent's tools and mode, their cards in the parent, caps in Settings → Tools. Still to
+  come: Claude Code and Codex as workers.
   _Idea: a subagent's fresh context keeps the parent's small, but it knows only the brief it was
   given, so the brief is the whole handover._
 - **Bots** (Later, Liam). Named agents with a job, their own memory, tools and folders, that keep

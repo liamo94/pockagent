@@ -47,7 +47,8 @@ import { namedSkillAttachments, SkillLibrary } from '@core/ai/skills/library'
 import { isClaudeCodeServer, isPluginServer } from '@shared/mcp'
 import { PluginLibrary } from '@core/ai/plugins/library'
 import { Snapshots } from '@core/ai/harness/snapshot'
-import { pickNamedModel } from '@shared/named-model'
+import { pickNamedModel, type NamedModel } from '@shared/named-model'
+import { HandOffGate } from '@core/ai/tools/hand-off'
 import { Worktrees } from '@core/folders/worktrees'
 import { WorktreeTidy } from '@core/folders/worktree-tidy'
 import { PR_WATCH_TICK_MS, PullRequestWatch } from '@core/folders/pr-watch'
@@ -104,7 +105,7 @@ import { isLocalAddress, LOCAL_ONLY } from '@shared/local-only'
 import { keepChatsFor, resolveSettings } from '@shared/settings'
 import { guardNetwork } from './local-only'
 import { chipOffer } from '@shared/clipboard-chip'
-import type { AppEvent, ChatWorktree, Settings, UsageEntry } from '@shared/types'
+import type { AppEvent, Chat, ChatWorktree, Settings, UsageEntry } from '@shared/types'
 import { messageText } from '@shared/message-parts'
 import { branchWatched, filesFolder, inOwnWorktree, toMake } from '@shared/worktrees'
 import { justUpdated, restartWaitsFor } from '@shared/updates'
@@ -750,12 +751,27 @@ async function start(): Promise<void> {
   const freeTimers = new Set<ReturnType<typeof setTimeout>>()
 
   const folderHolds = new FolderHolds()
+  // The model a name picks, among the models the pickers list, newest chats' models first for "last
+  // used": start_chat's `model` and hand_off's.
+  const pickModel = async (name: string, chat: Chat): Promise<NamedModel> =>
+    pickNamedModel(
+      name,
+      (await providers.list()).filter((p) => p.connected),
+      {
+        current: chat.model,
+        recent: (await store.listChats()).toSorted((a, b) => b.lastActiveAt - a.lastActiveAt).map((c) => c.model),
+        defaultModel: settings.settings.defaultModel ?? null,
+      },
+    )
   const chats = new ChatService({
     store,
     providers,
     settings,
     emit,
     spending: spendingGate,
+    // hand_off's workers (Agents that hand off work, step 2), under Settings' caps.
+    handOffs: new HandOffGate(() => settings.settings.handOffCaps),
+    pickModel,
     folderHeld: (folder, pass) => folderHolds.why(folder, pass),
     mergeWaiting: (chatId: string): number | null =>
       merges.list().find((r: MergeRequest) => r.chatId === chatId && mergeActive(r))?.pr ?? null,
@@ -796,19 +812,7 @@ async function start(): Promise<void> {
           summarise: (id): Promise<string> => chats.summarise(id),
           fullText: async (id) => (await chatAsMarkdown(store, await providers.models(), id)).markdown,
           startTask: (text, start, files) => quick.task(text, start, files),
-          // By name, among the models the pickers list, newest chats' models first for "last used".
-          pickModel: async (name, chat) =>
-            pickNamedModel(
-              name,
-              (await providers.list()).filter((p) => p.connected),
-              {
-                current: chat.model,
-                recent: (await store.listChats())
-                  .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
-                  .map((c) => c.model),
-                defaultModel: settings.settings.defaultModel ?? null,
-              },
-            ),
+          pickModel,
           changes: (folder) => worktrees.changes(folder),
           canHaveWorktree: (folder) => worktrees.canHave(folder),
           defaultMode: (model, folder) => harnessDefaultMode({ settings, state, store }, model, folder, null),

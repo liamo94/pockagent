@@ -9,6 +9,7 @@ import {
   cutText,
 } from '@shared/chat-tools'
 import { chatLink } from '@shared/deep-link'
+import { HAND_OFF_TOOL } from '@shared/hand-offs'
 import type { PullRequestCheck } from '@shared/github'
 import { namesList } from '@shared/merges'
 import type { GhAnswer } from '@shared/settled'
@@ -185,6 +186,8 @@ export function readOutsideBy(messages: Message[], ours: (name: string) => Tool 
         if (p.type !== 'tool' || p.state !== 'done') return false
         if (p.provider) return true
         if (p.harness) return harnessReadsOutside(p.toolName, p.input)
+        // A worker's answer, when the worker read some (its own calls are in the reply too).
+        if (p.toolName === HAND_OFF_TOOL) return !!p.subagent?.outside
         const tool = ours(p.toolName)
         if (tool) return typeof tool.readsOutside === 'function' ? tool.readsOutside(p.input) : !!tool.readsOutside
         if (p.toolName === USE_WORKTREE_TOOL) return typeof input(p.input).pr === 'number'

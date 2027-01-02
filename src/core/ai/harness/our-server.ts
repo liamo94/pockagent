@@ -25,7 +25,10 @@ export async function howOursAsk(
   const asked = await own.asksFor?.(input)
   const always = !!asked
   return {
-    goes: !own.needsApproval && !own.asksAfterOutside && !always,
+    goes:
+      !own.needsApproval &&
+      !(typeof own.asksAfterOutside === 'function' ? own.asksAfterOutside(input) : own.asksAfterOutside) &&
+      !always,
     quiet: !own.needsApproval && !always,
     always,
     ...(typeof asked === 'string' && { summary: asked }),

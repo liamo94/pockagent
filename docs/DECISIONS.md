@@ -4013,6 +4013,52 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
           - **Not yet:** Codex's subagents (step 4), and checking all of this against a real Claude
             Code run in the harness check; the app was checked with replies made to look like one,
             the stream with Claude Code's messages as its SDK types them.
+        - **hand_off on models on keys** (2 January 2027, step 2 of Agents that hand off work;
+          `core/ai/tools/hand-off.ts`, `runWorker` in `core/chats/chat-runner.ts`, one PR: the tool
+          is no use without its row, caps and hidden chats). A chat on an API key hands a piece of
+          work to a worker: a fresh agent loop that knows only its brief, on a cheaper model by
+          default, and gets its last message back as the call's result, or the answer in the shape
+          asked for (`answerShape`, a JSON Schema; an answer that doesn't fit comes back with a
+          note). Not for harness chats (Claude Code has its own; step 3 gives them ours), temporary
+          chats, or a worker.
+          - **A real chat, hidden.** `chats.hand_off` holds the call's ID, beside `started_from`.
+            It's left out of the list, search, counts, tags, @ mentions, the CLI and the chat tools
+            (`unlisted` in `shared/hand-offs.ts`; the SQL filters too). Deleting the parent deletes
+            its workers, Undo brings them back with it, and erasing erases them. Opening one (Open
+            its chat, on the row) shows what it did with a note in place of the composer, and no
+            Edit or Regenerate: a worker's chat can't be written in, and the runner refuses to.
+          - **The parent's tools, under its mode, and nothing more.** No pictures, no hand_off (one
+            level), and of the chat tools only find_chats and read_chat. It inherits the reply's
+            outside text (9.19) both ways: one started after a page was read asks where the parent
+            would, and an answer from a worker that read one counts as outside text. A named model
+            that isn't the default asks first, as start_chat's does with Ask before another model,
+            and counts as a call that could have been asked for by outside text.
+          - **Its cards show in the parent,** with the call ID `<hand_off>~<worker's>`, so two
+            workers' "call_0" don't meet. Allow in this chat allows it in the parent, and settles
+            the other cards it covers, which otherwise sat waiting beside the one you answered.
+          - **At once, up to caps** (`HandOffGate`, Settings → Tools → Workers): 4 at once in a
+            reply, the rest waiting their turn (the row says "Waiting its turn"); 20 in a reply,
+            the 21st refused with a message that says to do it itself; 8 across the app. The loop
+            runs a tool marked `alongside` without waiting, then sends every result back in the
+            calls' order. The spending limit is checked before a worker starts, when its turn
+            comes, and before each of its steps. An app slot is held while a worker waits on a
+            card, as a running reply holds its place.
+          - **Its cost is the chat's.** A worker's requests are logged under its own chat, and the
+            usage views count them under the parent (`chatOwner`), as the chat's header and info
+            do (`chatUsages`). The row shows its cost, not only tokens as Claude Code's do.
+          - **Stop** on the row, or the parent's, stops the worker. One that doesn't end within two
+            seconds is let go, saved as stopped, so the parent's reply isn't held.
+          - **Plan review** (14 holes, before it was built): the loop threw mid-step and left
+            running workers behind; a worker waiting its turn kept going past the spending limit;
+            a worker didn't inherit outside text read before its reply; a worker's chat could be
+            sent to; pictures; attachments the brief can't carry (its description says so); Stop
+            that never ended; a named model that skipped Ask before another model; a small model
+            with no tools; the tool log under the wrong model; the progress line; a worker's error
+            toast; sibling cards left waiting after Allow in this chat; Retry keeping a worker's
+            calls without its hand-off; a saved row stuck on "Waiting its turn".
+          - **Not yet:** regenerating a reply leaves its workers' chats (hidden, still counted
+            under the parent); an older pockagent opening the same data lists workers as chats; a
+            real provider run (checked with Mock's `hand-off` scenario and scripted models).
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

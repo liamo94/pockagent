@@ -52,6 +52,8 @@ import { refuseAll, type Approver } from '../ai/tools/approval'
 import type { RunJavaScript } from '../ai/tools/run-code'
 import { ToolRegistry, type Tool } from '../ai/tools/tool'
 import type { ChatToolRun } from '../ai/tools/chat-tools'
+import type { HandOffGate } from '../ai/tools/hand-off'
+import type { NamedModel } from '@shared/named-model'
 import type { SettingsStore } from '../settings/settings-store'
 import type { ChatStore } from '../storage/chat-store'
 import { ChatRunner, type ReplyEnded } from './chat-runner'
@@ -149,6 +151,10 @@ interface Deps {
   mergeWaiting?: (chatId: string) => number | null
   /** The base of the pull request from `folder`'s branch, if it has one (Codex's /code-review). */
   pullRequestBase?: (folder: string) => Promise<string | null>
+  /** The caps on workers (hand_off). Without it, no model gets hand_off. */
+  handOffs?: HandOffGate
+  /** The model a name picks (pickNamedModel), for hand_off's `model`. */
+  pickModel?: (name: string, chat: Chat) => Promise<NamedModel>
 }
 
 interface NextRequest {
