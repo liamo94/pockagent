@@ -300,7 +300,11 @@ function workOptions(
     cwd: work.folder,
     tools: { type: 'preset', preset: 'claude_code' },
     // A worker (hand_off) starts no subagents of its own: one level deep, inside the caps.
-    disallowedTools: work.noSubagents ? [...OUTLIVES_REPLY, ...HAND_OFF_TOOLS] : OUTLIVES_REPLY,
+    disallowedTools: [
+      ...OUTLIVES_REPLY,
+      ...(work.noSubagents ? HAND_OFF_TOOLS : []),
+      ...(work.noWeb ? ['WebSearch', 'WebFetch'] : []),
+    ],
     // A line on what each subagent is doing, every half minute or so while its conversation
     // changes: a fork of the subagent on its own model, from its prompt cache.
     agentProgressSummaries: true,
@@ -1059,6 +1063,14 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         message: answer.reason ? `The user said no, and why: ${answer.reason}` : 'The user said no.',
       }
     }
+    // A call of ours that's refused never reaches its handler: its ID, noted by the hook before
+    // permission, mustn't go to a later call with the same input (hand_off's row).
+    const permit: CanUseTool = async (asName, input, options) => {
+      const said = await canUseTool(asName, input, options)
+      const own = ourTool(asName)
+      if (said?.behavior === 'deny' && own) callIds?.drop(own, options.toolUseID)
+      return said
+    }
     // At work, the input stays open for what you send while it works, which goes in at its next
     // step (`priority: 'next'`), as in its terminal. It closes once the task has its result, unless
     // commands it left running in the background still run: then the reply stays open, and Claude
@@ -1183,7 +1195,7 @@ export function claudeCodeModel(connection: ClaudeCodeConnection, modelId: strin
         ...(thinkingOff ? { thinking: THINKING_OFF } : showThinking ? { thinking: SHOW_THINKING } : {}),
         includePartialMessages: true,
         abortController,
-        ...(work && workOptions(work, trusted, canUseTool, system, server, secrets, callIds)),
+        ...(work && workOptions(work, trusted, permit, system, server, secrets, callIds)),
         ...(!work && web && webOptions(web, canUseTool, server)),
       },
     })

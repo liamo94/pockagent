@@ -319,7 +319,7 @@ export function threadSettings(
             ? 'danger-full-access'
             : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
-    ...((!trusted || work.editsOnly || ours || work.noSubagents) && {
+    ...((!trusted || work.editsOnly || ours || work.noSubagents || work.noWeb) && {
       config: {
         ...(!trusted && { projects: Object.fromEntries(untrusted) }),
         // Only editing files (15.9 review): none of its own tools that would run unasked, nor your
@@ -343,6 +343,8 @@ export function threadSettings(
               }),
               ...(ours?.hooks && { hooks: { ...SECRET_HOOKS, state: ours.hooks } }),
               ...(ours && { mcp_servers: our }),
+              // A worker whose parent couldn't search doesn't either.
+              ...(work.noWeb && { web_search: 'disabled' }),
             }),
       },
     }),

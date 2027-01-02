@@ -1310,7 +1310,18 @@ export class ChatRunner {
     // stays open for their answers, which come in as its next turn (below). They stop with the
     // reply, or once it ends however it ends.
     const inboxStop = new AbortController()
-    const inbox = work && !worker && this.handsOff(chat, model, 0, run) ? new HandOffInbox(inboxStop.signal) : null
+    const inbox =
+      work && !worker && this.handsOff(chat, model, 0, run)
+        ? new HandOffInbox(inboxStop.signal, (toolCallId, said) =>
+            // The row keeps what its worker came to, for a reply that doesn't carry on the session.
+            onEvent({
+              type: 'tool-state',
+              toolCallId,
+              state: this.toolPart(live, toolCallId)?.state ?? 'done',
+              output: said,
+            }),
+          )
+        : null
     if (inbox && work) {
       signal.addEventListener('abort', () => inboxStop.abort(), { once: true })
       chatTools.push(
@@ -1319,7 +1330,8 @@ export class ChatRunner {
           run,
           live,
           () => chatTools,
-          () => false,
+          // Claude Code and Codex at work search the web with their own tools: so may its workers.
+          () => true,
           () => outsideEarlier,
           message.parts.filter((p) => p.type === 'tool' && isWorkerCall(p)).length,
           {
@@ -1360,7 +1372,16 @@ export class ChatRunner {
             now: async () =>
               this.plainFull({ ...((await this.deps.store.getChat(chat.id)) ?? chat), model: chat.model }),
             ...(chatTools.length > 0 && { tools: chatTools, reply }),
-            approve: this.harnessApprover(chat, live, onEvent, '', earlierOutside, passedOut),
+            // A worker's cards are its parent's, as at work (hand_off).
+            approve: this.harnessApprover(
+              chat,
+              live,
+              onEvent,
+              '',
+              earlierOutside,
+              passedOut || !!worker?.readOutside,
+              worker,
+            ),
           }
         : null
     // Tools' results can fill the model's room partway through the reply: before each later step
@@ -1475,11 +1496,13 @@ export class ChatRunner {
             const wake = (): void => inbox.poke()
             run.wakeHarness = wake
             while (!signal.aborted && !ready()) await inbox.next(signal)
+            // Workers ending together come as one turn: still held meanwhile, so sleep leaves it.
+            if (!signal.aborted && inbox.pending > 0 && !run.steers.length) await pause(HELD_SETTLE_MS, signal)
             if (run.wakeHarness === wake) delete run.wakeHarness
             run.holding = false
             if (signal.aborted) break
-            // Workers ending together come as one turn.
-            if (inbox.pending > 0 && !run.steers.length) await pause(HELD_SETTLE_MS, signal)
+            // The Mac fell asleep in the pause: held again till it wakes.
+            if (!ready()) continue
           }
           onEvent({ type: 'waiting', on: null })
           const steer = takeSteers()
@@ -1507,8 +1530,10 @@ export class ChatRunner {
       } finally {
         this.inboxes.delete(inbox)
         run.holding = false
-        // However the reply ended, no worker of it runs on.
+        // However the reply ended, no worker of it runs on, and each says how it ended on its row
+        // (a moment at most) before the reply is saved.
         inboxStop.abort()
+        await inbox.ended(WORKER_STOP_WAIT + 500)
       }
       if (attempt.ok && usage) attempt = { ...attempt, usage }
     }
@@ -1936,6 +1961,7 @@ export class ChatRunner {
         }),
       ...(editsOnly && { editsOnly }),
       ...(worker && { noSubagents: true as const }),
+      ...(worker && !worker.search && { noWeb: true as const }),
       ...(worker ? narrower(modeNow(chat), await parentMode()) : modeNow(chat)),
       // A mode you pick while it works counts from its next call. By the harness writing this reply,
       // which side by side or a rerun may not be the chat's own: each has its row in Settings.
@@ -2960,7 +2986,8 @@ export class ChatRunner {
       : 'changes pockagent couldn’t read.'
     return (
       `It worked in its own copy of the folder, at ${tree.path}, on the branch ${tree.branch}, and left ${what}\n` +
-      `Its work is only there until it's brought over: from the folder, \`git cherry-pick ${range}\` (or merge ${tree.branch}), after reviewing it.`
+      // Only its own commits: a merge would bring the parent's uncommitted changes, copied in first.
+      `Its work is only there until it's brought over: from the folder, \`git cherry-pick ${range}\`, after reviewing it (commit or stash what's uncommitted there first).`
     )
   }
 
@@ -3170,7 +3197,11 @@ export class ChatRunner {
       if (ended === 'gone') {
         detached = true
         show({ state: 'stopped', ms: Date.now() - startedAt, stoppable: undefined })
-        return { chatId: made.id, status: 'stopped', text: '', ...(slept && { slept }) }
+        // Still saving, so its copy is left as it is: only where it is.
+        const where = copied
+          ? `It worked in its own copy of the folder, at ${copied.tree.path}, on the branch ${copied.tree.branch}: look there for anything it changed before it stopped.`
+          : ''
+        return { chatId: made.id, status: 'stopped', text: '', ...(slept && { slept }), ...(where && { where }) }
       }
       const message = ended?.message
       const status = ended?.status ?? 'error'

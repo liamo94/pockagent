@@ -20,6 +20,7 @@ import {
   type ToolPart,
 } from '@shared/types'
 import { CHAT_TOOLS } from '@shared/chat-tools'
+import { HAND_OFF_TOOL } from '@shared/hand-offs'
 import type { SkillLink } from '@shared/skills'
 import { MAKE_IMAGE_TOOL } from '@shared/made-images'
 import { PROMPTS } from '../prompts'
@@ -670,7 +671,7 @@ const sentBack = (part: ToolPart): boolean =>
   !part.provider && !(part.parent && !part.harness) && (!part.harness || OURS_IN_HARNESS.has(part.toolName))
 
 /** Our tools a harness can call (harnessChatTools), by the names its calls are saved with. */
-const OURS_IN_HARNESS = new Set([...CHAT_TOOLS, SEARCH_KNOWLEDGE_TOOL, MAKE_IMAGE_TOOL])
+const OURS_IN_HARNESS = new Set([...CHAT_TOOLS, SEARCH_KNOWLEDGE_TOOL, MAKE_IMAGE_TOOL, HAND_OFF_TOOL])
 
 /** Who wrote `message`, when it isn't the model replying now (by name), or ''. */
 function writtenBy(
