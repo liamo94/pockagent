@@ -137,6 +137,18 @@ describe('tidying a done chat’s worktree', () => {
     expect(existsSync(own.top)).toBe(true)
   })
 
+  it('keeps a worker’s copy whose commits are on a detached HEAD, where removing it would lose them', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    git(tree.top, 'checkout', '-q', '--detach')
+    writeFileSync(join(tree.top, 'a.txt'), 'two\n')
+    git(tree.top, 'commit', '-qam', 'Detached')
+    const parent = { id: 'parent', title: 'Parent', archivedAt: NOW - UNDO_GRACE_MS - 1 } as unknown as Chat
+    const worker = { ...chatWith(tree, null), handOff: 'h1', startedFrom: 'parent' } as Chat
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+  })
+
   it('keeps one with changes, saying why, and lets Remove take it', async () => {
     const { repo, worktrees } = place()
     const tree = await worktrees.create(repo, 'abcdef12-0000')

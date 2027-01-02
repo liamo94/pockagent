@@ -4160,6 +4160,13 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
               a later turn counts as spent, a removed copy leaving the chat).
             - **Noted, not fixed:** a later held turn that fails stops workers still running
               (their rows say so); the UI shows a worker's answer without where its copy is.
+          - **Re-check of the fixes** (a fresh reviewer): after Stop, the next message carried on
+            the session without what the workers came to (only a new session reads the rows): it's
+            kept with the session (`HarnessSession.unheard`) and goes in that message's note. A
+            worker's copy with commits on a detached HEAD would have lost them when removed: only a
+            copy on its branch's tip goes. Also: sleep no longer marks a reply you stopped as slept,
+            and waits for workers to save; a worker ending after the reply saved changes nothing of
+            it. Left: worker branches with commits stay until you delete them.
           - **Not yet:** a real Claude Code or Codex run (checked with scripted harnesses and
             Mock); a worker's copy set up (`node_modules`); merging a worker's commits for you.
           - **⌘K's Running page** (the second PR): Running chats… is now Running… (its aliases

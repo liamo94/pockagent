@@ -289,15 +289,19 @@ export class HandOffInbox {
 
   /**
    * The answers that came in, as the next turn's message, and taken; null when none has. Marked as
-   * pockagent's, so the model doesn't take them for the user's words.
+   * pockagent's, so the model doesn't take them for the user's words. `ended`: the reply is over,
+   * so those still running won't answer.
    */
-  take(): string | null {
+  take(ended = false): string | null {
     if (this.ready.length === 0) return null
     const answers = this.ready.splice(0)
     const still = this.waitingOn
-    const rest = still.length
-      ? `\n\n${still.length === 1 ? 'One worker is' : `${still.length} workers are`} still running (${still.map((t) => `“${oneLine(t) || 'a task'}”`).join(', ')}): ${still.length === 1 ? 'its answer comes' : 'their answers come'} the same way.`
-      : ''
+    const named = still.map((t) => `“${oneLine(t) || 'a task'}”`).join(', ')
+    const rest = !still.length
+      ? ''
+      : ended
+        ? `\n\n${still.length === 1 ? 'One worker' : `${still.length} workers`} (${named}) didn’t answer before your reply ended.`
+        : `\n\n${still.length === 1 ? 'One worker is' : `${still.length} workers are`} still running (${named}): ${still.length === 1 ? 'its answer comes' : 'their answers come'} the same way.`
     return `(From pockagent, not the user: answers from the workers you handed off to.)\n\n${answers.join('\n\n---\n\n')}${rest}`
   }
 
