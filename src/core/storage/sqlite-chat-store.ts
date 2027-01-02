@@ -431,6 +431,9 @@ export const INDEXES = `
   CREATE INDEX IF NOT EXISTS attachments_bookmarked ON attachments(bookmarked_at)
     WHERE bookmarked_at IS NOT NULL;
   CREATE INDEX IF NOT EXISTS messages_compared ON messages(compared_with) WHERE compared_with IS NOT NULL;
+  -- Deleting, restoring and erasing a chat finds its workers (hand_off), which read every chat, and
+  -- the purge erases chats one by one.
+  CREATE INDEX IF NOT EXISTS chats_workers ON chats(started_from) WHERE hand_off IS NOT NULL;
 `
 
 /**
@@ -1286,7 +1289,9 @@ export class SqliteChatStore implements ChatStore {
     const only = chatIds ? JSON.stringify(chatIds) : null
     const all = (sql: string): Record<string, unknown>[] =>
       this.db.prepare(sql).all({ only }) as Record<string, unknown>[]
-    const chosen = '(@only IS NULL OR id IN (SELECT value FROM json_each(@only)))'
+    // A chosen chat's workers (hand_off) go with it, so its rows still open them.
+    const chosen = `(@only IS NULL OR id IN (SELECT value FROM json_each(@only))
+      OR (hand_off IS NOT NULL AND started_from IN (SELECT value FROM json_each(@only))))`
     const inLiveChat = `chat_id IN (SELECT id FROM chats WHERE deleted_at IS NULL AND ${chosen})`
     const setup = 'deleted_at IS NULL AND @only IS NULL'
     const notData = (table: BlobTable): string =>

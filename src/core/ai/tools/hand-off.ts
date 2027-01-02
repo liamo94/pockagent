@@ -33,6 +33,8 @@ export interface WorkerEnd {
   error?: string
   /** It reached its step limit before it finished, and ended with what it had. */
   hitLimit?: boolean
+  /** The Mac went to sleep, which stopped it (12.26): not the user. */
+  slept?: boolean
 }
 
 /** What the runner does for the tool: makes the worker and runs it, once the gate lets it start. */
@@ -48,6 +50,8 @@ export interface WorkerRunner {
   mayStart(ask: HandOffInput): Promise<void>
   /** It waits its turn, past the caps: the row says so. */
   queued(toolCallId: string): void
+  /** It got its turn but never ran to the end (the spending limit, or its chat couldn't be made): the row says so. */
+  ended(toolCallId: string, how: 'failed' | 'stopped'): void
   /** Makes the worker and runs it to the end. */
   run(ask: HandOffInput & { schema?: JsonSchema }, context: ToolContext): Promise<WorkerEnd>
 }
@@ -159,6 +163,8 @@ export function finalText(parts: MessagePart[]): string {
 export function answerOf(end: WorkerEnd, schema: JsonSchema | undefined): unknown {
   const had = end.text ? ` What it had written:\n\n${end.text}` : ''
   if (end.status === 'error') throw new Error(`The worker failed: ${end.error ?? 'it didn’t say why'}.${had}`)
+  if (end.status === 'stopped' && end.slept)
+    return `The Mac went to sleep, which stopped the worker before it finished. Hand it off again if it’s still needed.${had}`
   if (end.status === 'stopped') return `The user stopped the worker before it finished.${had}`
   if (end.hitLimit) return `The worker reached its step limit before it finished.${had}`
   if (!schema) return end.text || 'The worker finished without saying anything.'
@@ -222,9 +228,16 @@ export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers:
       const release = await gate.enter(lane, context.signal, () => {
         if (context.toolCallId) workers.queued(context.toolCallId)
       })
+      let end: WorkerEnd
       try {
         await workers.mayStart(input)
-        const end = await workers.run({ ...input, ...(schema && { schema }) }, context)
+        end = await workers.run({ ...input, ...(schema && { schema }) }, context)
+      } catch (error) {
+        if (context.toolCallId) workers.ended(context.toolCallId, context.signal.aborted ? 'stopped' : 'failed')
+        release()
+        throw error
+      }
+      try {
         return answerOf(end, schema)
       } finally {
         release()

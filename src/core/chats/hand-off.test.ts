@@ -164,6 +164,8 @@ function setup(
 
 const reply = async (store: SqliteChatStore, chatId: string): Promise<Message> =>
   (await store.listMessages(chatId)).findLast((m) => m.role === 'assistant')!
+const messageTextOf = (message: Message): string =>
+  message.parts.flatMap((p) => (p.type === 'text' ? [p.text] : [])).join('')
 const toolParts = (message: Message): ToolPart[] => message.parts.filter((p): p is ToolPart => p.type === 'tool')
 const ended = (store: SqliteChatStore, chatId: string) =>
   vi.waitFor(
@@ -238,6 +240,17 @@ describe('hand_off', () => {
     expect((await store.listMessages(workers[0]!.id))[0]!.parts).toEqual([
       { type: 'text', text: expect.stringMatching(/^Price . for me\.$/) },
     ])
+    // Exporting the chat takes its workers; a fork's rows neither open nor count them.
+    expect(store.exportRows([chat.id]).chats).toHaveLength(3)
+    const fork = await service.fork(chat.id, (await reply(store, chat.id)).id)
+    const forked = toolParts(await reply(store, fork.id))
+    expect(forked.map((r) => [r.subagent?.chatId, r.subagent?.usage, r.subagent?.answer])).toEqual([
+      [undefined, undefined, 'A costs $10.'],
+      [undefined, undefined, 'B costs $12.'],
+    ])
+    // Nothing is sent to a worker's chat, or saved there.
+    await expect(service.send(workers[0]!.id, 'Hello?', [])).rejects.toThrow('worker’s chat')
+    expect(await store.listMessages(workers[0]!.id)).toHaveLength(2)
     // Deleted with their parent, and back with it.
     await store.deleteChat(chat.id)
     expect((await store.listChats()).filter((c) => c.handOff)).toEqual([])
@@ -321,6 +334,38 @@ describe('hand_off', () => {
     const workers = (await store.listChats()).filter((c) => c.handOff)
     for (const worker of workers) expect((await reply(store, worker.id)).status).toBe('stopped')
     expect((await rowsNow()).map((p) => p.subagent?.state)).toEqual(['stopped', 'stopped'])
+  })
+
+  it('stops a streaming worker when the Mac sleeps while another waits on a card, and says so', async () => {
+    const chatModel = scripted(({ worker, results, prompt }) => {
+      if (worker?.includes('Ask')) {
+        return results === 0 ? { parts: [call('look_up', { thing: 'x' }, 'w1')] } : { parts: say('x is 42.') }
+      }
+      if (worker) return { parts: say('Working…'), hang: true }
+      if (results === 0)
+        return {
+          parts: [
+            call('hand_off', { task: 'Ask', brief: 'Ask.' }, 'h1'),
+            call('hand_off', { task: 'Stream', brief: 'Stream.' }, 'h2'),
+          ],
+        }
+      return { parts: say(JSON.stringify(prompt).includes('The Mac went to sleep') ? 'Slept.' : 'Done.') }
+    })
+    const { store, service, approvals } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Go', [])
+    await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true), { timeout: 5000 })
+    await service.sleep()
+    const streamer = (await store.listChats()).find((c) => c.handOff === 'h2')!
+    await vi.waitFor(async () => expect((await reply(store, streamer.id)).status).toBe('stopped'), { timeout: 5000 })
+    // The card still waits; answered, the parent carries on and hears why the other stopped.
+    expect(approvals.waitingIn(chat.id)).toBe(true)
+    await approvals.answer(chat.id, 'h1~w1', { allow: 'once' })
+    await ended(store, chat.id)
+    expect(messageTextOf(await reply(store, chat.id))).toContain('Slept.')
+    // Waking carries on neither the worker nor anything else.
+    await service.wake()
+    expect((await store.listMessages(streamer.id)).filter((m) => m.role === 'assistant')).toHaveLength(1)
   })
 
   it('queues workers past the caps and refuses past a reply’s', async () => {

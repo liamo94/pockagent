@@ -3,6 +3,7 @@ import { describeError } from '../ai/errors'
 import { streamText } from 'ai'
 import { latestSummary } from '@shared/compaction'
 import { documentFormat } from '@shared/documents'
+import { isWorker, WORKER_CHAT_IS_READ_ONLY, withoutWorkers } from '@shared/hand-offs'
 import { memoryTokens } from '@shared/memory'
 import { byPockagent, finishedTools, messageText, textParts } from '@shared/message-parts'
 import { sameModel } from '@shared/model-ref'
@@ -248,7 +249,9 @@ export class ChatService {
    * PDF sent with it, can take a while (15.8 review). Resolves to letting that go.
    */
   private async mayStart(chatId: string, model?: ModelRef, pass?: string): Promise<() => void> {
-    const chat = this.deps.folderHeld || this.deps.spending ? await this.deps.store.getChat(chatId) : null
+    const chat = await this.deps.store.getChat(chatId)
+    // Before anything is saved there: only its hand_off runs a worker (ChatRunner), not this.
+    if (chat && isWorker(chat)) throw new Error(WORKER_CHAT_IS_READ_ONLY)
     // Asked once: a pass through the hold is used up by asking (15.9).
     const held = this.heldFolder(chat, pass)
     if (held) throw new Error(held)
@@ -990,7 +993,7 @@ export class ChatService {
       const copy = await store.addMessage({
         chatId: fork.id,
         role: m.role,
-        parts: m.parts,
+        parts: withoutWorkers(m.parts),
         model: m.model,
         status: m.status,
         attachmentsFrom: m.id,

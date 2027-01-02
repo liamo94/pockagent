@@ -4056,9 +4056,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             with no tools; the tool log under the wrong model; the progress line; a worker's error
             toast; sibling cards left waiting after Allow in this chat; Retry keeping a worker's
             calls without its hand-off; a saved row stuck on "Waiting its turn".
+          - **PR review:** the Mac's sleep left workers streaming when their parent waited on a
+            card (it waits for you, so it isn't stopped); they stop now, unless one's own call waits,
+            and the parent hears the Mac slept, not you. A message sent to a worker's chat was saved
+            before it was refused. A row stayed "Waiting its turn" when a worker never started. A
+            fork's rows opened and counted the first chat's workers; exporting chosen chats left
+            their workers out; workers' cheap models counted as models you used lately. Finding a
+            chat's workers read every chat, and the purge erases one chat at a time: an index
+            (`chats_workers`) now.
           - **Not yet:** regenerating a reply leaves its workers' chats (hidden, still counted
             under the parent); an older pockagent opening the same data lists workers as chats; a
-            real provider run (checked with Mock's `hand-off` scenario and scripted models).
+            worker let go after Stop that goes on to spend shows it in Usage but not in its row or
+            the chat's header; a real provider run (checked with Mock's `hand-off` scenario and
+            scripted models).
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends

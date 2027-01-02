@@ -23,6 +23,23 @@ export const isHandOff = (part: ToolPart): boolean =>
 export const isWorker = (chat: Pick<Chat, 'handOff'>): boolean => !!chat.handOff
 
 /**
+ * A reply's parts copied to another chat (a fork): its workers stay the first chat's, with what
+ * they cost, so the copy's rows don't open them or count them.
+ */
+export const withoutWorkers = (parts: MessagePart[]): MessagePart[] =>
+  parts.map((p) => {
+    if (p.type !== 'tool' || !p.subagent || p.harness) return p
+    const subagent = { ...p.subagent }
+    delete subagent.chatId
+    delete subagent.usage
+    return { ...p, subagent }
+  })
+
+/** Why nothing can be sent in a worker's chat, or written again there. */
+export const WORKER_CHAT_IS_READ_ONLY =
+  'This is a worker’s chat: it only shows what the worker did. Carry on in the chat that handed off to it.'
+
+/**
  * A chat the chat list, search and the like leave out: a temporary one, gone once you leave it
  * (7.2), or a worker, which its parent's reply shows.
  */

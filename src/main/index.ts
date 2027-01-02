@@ -21,6 +21,7 @@ import { fetchPage } from '@core/ai/tools/fetch-page'
 import { automationAccess, cameFrom } from '@core/came-from'
 import type { CameFrom } from '@shared/came-from'
 import { lookOf } from '@shared/custom-themes'
+import { isWorker } from '@shared/hand-offs'
 import { setLocale } from '@shared/locale'
 import { parseDeepLink, SCHEME } from '@shared/deep-link'
 import { updateSaid as gitUpdateSaid } from '@shared/git'
@@ -759,7 +760,11 @@ async function start(): Promise<void> {
       (await providers.list()).filter((p) => p.connected),
       {
         current: chat.model,
-        recent: (await store.listChats()).toSorted((a, b) => b.lastActiveAt - a.lastActiveAt).map((c) => c.model),
+        // Not workers': they're on the cheap model, and newest.
+        recent: (await store.listChats())
+          .filter((c) => !isWorker(c))
+          .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
+          .map((c) => c.model),
         defaultModel: settings.settings.defaultModel ?? null,
       },
     )
@@ -1539,7 +1544,7 @@ async function start(): Promise<void> {
       homeDir: app.getPath('home'),
       providers: await providers.list(),
       settings: settings.settings,
-      chatCount: (await store.listChats()).length,
+      chatCount: (await store.listChats()).filter((c) => !isWorker(c)).length,
     })
   // Report a problem (13.9): GitHub's bug form in your browser, filled in for you to read and send.
   const reportProblem = async (): Promise<void> => {

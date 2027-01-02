@@ -78,7 +78,7 @@ import { askAside, callFor, type RequestsInFlight, type SideAnswer } from '../ai
 import { PROMPTS } from '../ai/prompts'
 import { finalText, handOffTool, type HandOffGate, type HandOffInput, type WorkerEnd } from '../ai/tools/hand-off'
 import { CHAT_TOOLS, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
-import { HAND_OFF_TOOL, isWorker } from '@shared/hand-offs'
+import { HAND_OFF_TOOL, isWorker, WORKER_CHAT_IS_READ_ONLY } from '@shared/hand-offs'
 import { pickSmallModel } from '@shared/model-picks'
 import { textParts } from '@shared/message-parts'
 import type { NamedModel } from '@shared/named-model'
@@ -237,6 +237,10 @@ interface WorkerLink {
   mirror: (event: AgentEvent) => void
   /** It reached its step limit, and ended with what it had. */
   hitLimit?: boolean
+  /** How many of its calls wait on a card in the parent now: then it's waiting for you too. */
+  asking: number
+  /** The Mac's sleep stopped it (12.26). */
+  slept?: boolean
 }
 
 interface Run {
@@ -497,10 +501,12 @@ export class ChatRunner {
    */
   async stopForSleep(wait = 2000): Promise<string[]> {
     const stopped: string[] = []
+    const workers: [string, Run][] = []
     for (const [chatId, run] of this.runs) {
-      // A worker goes with its parent's reply, which stops it: saved as stopped, not to carry on by
-      // itself after the Mac wakes, with nothing waiting for its answer.
-      if (run.worker) continue
+      if (run.worker) {
+        workers.push([chatId, run])
+        continue
+      }
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
@@ -511,8 +517,22 @@ export class ChatRunner {
       run.controller.abort()
       stopped.push(chatId)
     }
+    // A worker goes with its parent's reply, which stops it: saved as stopped, not to carry on by
+    // itself after the Mac wakes. But a parent waiting for you (a card, its own or a worker's) is
+    // left to wait, and its other workers still call their models: they stop by themselves, and
+    // the parent hears the Mac slept. One whose own call waits on a card waits too. Neither carries
+    // on when the Mac wakes: only its parent can start it.
+    const saving = [...stopped]
+    for (const [chatId, run] of workers) {
+      const link = run.worker!
+      if (stopped.includes(link.parentId) || link.asking > 0) continue
+      link.slept = true
+      run.slept = true
+      run.controller.abort()
+      saving.push(chatId)
+    }
     const until = Date.now() + wait
-    while (stopped.some((id) => this.runs.has(id)) && Date.now() < until)
+    while (saving.some((id) => this.runs.has(id)) && Date.now() < until)
       await new Promise((done) => setTimeout(done, 50))
     return stopped
   }
@@ -842,11 +862,7 @@ export class ChatRunner {
     if (!saved) return null
     // A worker's chat only ever runs for the hand_off that made it: anything else (a Retry, a message
     // sent there, carrying on after sleep) would run it without its parent's limits.
-    if (isWorker(saved) && !run.worker) {
-      throw new Error(
-        'This is a worker’s chat: it only shows what the worker did. Carry on in the chat that handed off to it.',
-      )
-    }
+    if (isWorker(saved) && !run.worker) throw new Error(WORKER_CHAT_IS_READ_ONLY)
     // Retry on a failed reply whose tools ran: it's in the chat again with only those, so the model
     // is sent them and goes on, and the new text is added to it.
     const resuming =
@@ -2534,7 +2550,7 @@ export class ChatRunner {
     return handOffTool({
       gate,
       lane: gate.lane(),
-      workers: { pickModel: never, mayStart: never, queued: never, run: never },
+      workers: { pickModel: never, mayStart: never, queued: never, ended: never, run: never },
     })
   }
 
@@ -2615,6 +2631,7 @@ export class ChatRunner {
           if (past) throw new Error(pastLimitMessage(past).replace('so it didn’t go', 'so the worker didn’t start'))
         },
         queued: (toolCallId) => subagent(toolCallId, { state: 'queued' }),
+        ended: (toolCallId, how) => subagent(toolCallId, { state: how, stoppable: undefined }),
         run: async (ask, context) =>
           this.runWorker({ chat, run, live }, ask, await modelFor(ask.model), {
             handOffId: context.toolCallId!,
@@ -2736,8 +2753,18 @@ export class ChatRunner {
         show({ usage: withPrice(usage, price), tokens: usage.inputTokens + usage.outputTokens })
       }
     }
-    const approve: Approver = (request, signal, waiting) =>
-      this.deps.approve({ ...request, chatId: chat.id, toolCallId: mirrored(request.toolCallId) }, signal, waiting)
+    const approve: Approver = async (request, signal, waiting) => {
+      link.asking++
+      try {
+        return await this.deps.approve(
+          { ...request, chatId: chat.id, toolCallId: mirrored(request.toolCallId) },
+          signal,
+          waiting,
+        )
+      } finally {
+        link.asking--
+      }
+    }
 
     const link: WorkerLink = {
       parentId: chat.id,
@@ -2748,6 +2775,7 @@ export class ChatRunner {
       outsideEarlier: how.outsideEarlier,
       approve,
       mirror,
+      asking: 0,
     }
     // Stop on its row stops it alone; the parent's Stop stops it with the rest.
     const stopper = async (toolCallId: string): Promise<boolean> => {
@@ -2772,10 +2800,11 @@ export class ChatRunner {
         else how.signal.addEventListener('abort', gone, { once: true })
       })
       const ended = await Promise.race([finished, stopped])
+      const slept = !!(link.slept || parent.run.slept)
       if (ended === 'gone') {
         detached = true
         show({ state: 'stopped', ms: Date.now() - startedAt, stoppable: undefined })
-        return { chatId: made.id, status: 'stopped', text: '' }
+        return { chatId: made.id, status: 'stopped', text: '', ...(slept && { slept }) }
       }
       const message = ended?.message
       const status = ended?.status ?? 'error'
@@ -2796,6 +2825,7 @@ export class ChatRunner {
         text,
         ...(message?.error && { error: message.error }),
         ...(link.hitLimit && { hitLimit: true }),
+        ...(status === 'stopped' && slept && { slept }),
       }
     } finally {
       detached = true
