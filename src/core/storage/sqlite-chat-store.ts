@@ -1403,14 +1403,16 @@ export class SqliteChatStore implements ChatStore {
         ).leaf_id
         return leaf && leaf !== was && willBe.messages.has(leaf) ? [{ chatId, leaf, was }] : []
       })
+    // The summary counts the chats you'd see: not workers' hidden ones (hand_off), which come with theirs.
+    const listed = (id: unknown): boolean => !(rows.chats ?? []).find((c) => c.id === id)?.hand_off
     return {
       rows: plan,
       revive,
       leaves,
       summary: {
-        chats: plan.chats.length + revive.length,
-        alreadyHere: (rows.chats ?? []).filter((c) => live(c) && !newChats.has(c.id)).length,
-        grown: grown.length,
+        chats: plan.chats.filter((c) => !c.hand_off).length + revive.filter(listed).length,
+        alreadyHere: (rows.chats ?? []).filter((c) => live(c) && !newChats.has(c.id) && !c.hand_off).length,
+        grown: grown.filter(listed).length,
         prompts: plan.prompts.length,
         personas: plan.personas.length,
         projects: plan.projects.length,

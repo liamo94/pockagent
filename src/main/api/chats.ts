@@ -3,7 +3,7 @@ import { mkdir, readdir, rm, writeFile } from 'node:fs/promises'
 import { basename, join } from 'node:path'
 import { app } from 'electron'
 import { chatAsMarkdown, writeMarkdownFiles } from '@core/chats/export'
-import { chatsOn, moveChats } from '@core/chats/move-chats'
+import { countOn, moveChats } from '@core/chats/move-chats'
 import type { ApiGroups } from '@shared/api'
 import { claudeEditsGo, claudeFullOff, listCommands, type ClaudeCodeConnection } from '@core/ai/harness/claude-code/cli'
 import { defaultMode } from '@core/ai/harness/work'
@@ -170,7 +170,7 @@ export const chatsApi = ({
   setModel: async (chatId, model) => {
     await store.updateChat(chatId, { model })
   },
-  countOn: async (providerId) => (await chatsOn(store, providerId)).length,
+  countOn: (providerId) => countOn(store, providerId),
   moveAll: (from, to) => moveChats(store, from, to),
   setFolder: async (chatId, folder) => {
     const chat = await store.getChat(chatId)

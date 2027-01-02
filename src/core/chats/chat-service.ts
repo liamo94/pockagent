@@ -575,6 +575,8 @@ export class ChatService {
     if (replay.error || replay.duration === undefined) throw new Error('Only a replay that finished can be kept.')
     if (this.runner.isRunning(chatId)) throw new Error('Wait for the reply, or stop it, first.')
     const { store, emit } = this.deps
+    const chat = await store.getChat(chatId)
+    if (chat && isWorker(chat)) throw new Error(WORKER_CHAT_IS_READ_ONLY)
     const original = (await this.upTo(chatId, messageId))?.at(-1)
     if (!original) throw new Error('That reply is no longer on screen in its chat.')
     const { text, reasoning } = replyOf(replay)
@@ -612,6 +614,7 @@ export class ChatService {
 
   /** The Mac is awake and back online (12.26): carries on each reply its sleep stopped, by itself. */
   async wake(): Promise<void> {
+    this.runner.woke()
     // Each stays slept (busy, for Carry on when done) till its reply has started again.
     for (const chatId of [...this.slept]) {
       await this.carryOn(chatId).catch(() => {})

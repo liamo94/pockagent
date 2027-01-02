@@ -123,6 +123,9 @@ export function MessageParts({
         {parts.map((part, i) =>
           part.type === 'reasoning' && (part.text || (streaming && !text) || timed(part)) ? (
             <Reasoning key={i} fold={foldKey(messageId, i)} part={part} active={streaming && !text} />
+          ) : // A call waiting for you still asks here, its own or a worker's: nothing else would show it.
+          part.type === 'tool' && streaming && !worker && part.state === 'awaiting-approval' ? (
+            <WaitingCard key={i} chatId={chatId} part={part} />
           ) : null,
         )}
         {(text || !streaming) && (
@@ -206,15 +209,7 @@ export function MessageParts({
                 // A call waiting for you asks where it is, while the reply is still running (9.1).
                 // A harness's question or plan has a card of its own.
                 return streaming && !worker && part.state === 'awaiting-approval' ? (
-                  questionsOf(part.toolName, part.input) ? (
-                    <QuestionCard key={i} chatId={chatId} part={part} />
-                  ) : part.harness && part.toolName === REQUEST_SECRET_TOOL ? (
-                    <SecretCard key={i} chatId={chatId} part={part} />
-                  ) : part.harness && part.toolName === 'ExitPlanMode' ? (
-                    <PlanCard key={i} chatId={chatId} part={part} />
-                  ) : (
-                    <ApprovalCard key={i} chatId={chatId} part={part} />
-                  )
+                  <WaitingCard key={i} chatId={chatId} part={part} />
                 ) : isRemembered(part) ? (
                   <RememberedChip key={i} fact={rememberedOf(part.output)!} />
                 ) : actionOf(part) ? (
@@ -260,6 +255,14 @@ export function MessageParts({
       </HandOffs.Provider>
     </Ended>
   )
+}
+
+/** A call's card while it waits for you: a harness's question or plan has one of its own. */
+function WaitingCard({ chatId, part }: { chatId: string; part: ToolPart }) {
+  if (questionsOf(part.toolName, part.input)) return <QuestionCard chatId={chatId} part={part} />
+  if (part.harness && part.toolName === REQUEST_SECRET_TOOL) return <SecretCard chatId={chatId} part={part} />
+  if (part.harness && part.toolName === 'ExitPlanMode') return <PlanCard chatId={chatId} part={part} />
+  return <ApprovalCard chatId={chatId} part={part} />
 }
 
 /** About one row of chips, before the frame has measured itself. */

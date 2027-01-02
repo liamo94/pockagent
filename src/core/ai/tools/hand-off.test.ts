@@ -8,6 +8,28 @@ const settle = (): Promise<void> => new Promise((resolve) => setTimeout(resolve,
 describe('HandOffGate', () => {
   const gateWith = (caps: Partial<HandOffCaps>) => new HandOffGate(() => ({ ...HAND_OFF_CAPS, ...caps }))
 
+  it('lets nobody new start while the Mac sleeps, though a place frees, and lets them in on waking', async () => {
+    const gate = gateWith({ atOnce: 1 })
+    const lane = gate.lane()
+    const signal = new AbortController().signal
+    const first = await gate.enter(lane, signal)
+    let started = false
+    const second = gate.enter(lane, signal).then((release) => ((started = true), release))
+    gate.pause()
+    first()
+    await settle()
+    expect(started).toBe(false)
+    gate.resume()
+    ;(await second)()
+    expect(started).toBe(true)
+  })
+
+  it('counts a reply’s earlier hand-offs against its cap (a Retry goes on in the same reply)', async () => {
+    const gate = gateWith({ perReply: 2 })
+    const lane = gate.lane(2)
+    await expect(gate.enter(lane, new AbortController().signal)).rejects.toThrow(/handed off 2 pieces/)
+  })
+
   it('lets so many run at once in a reply and queues the rest, first come first', async () => {
     const gate = gateWith({ atOnce: 2 })
     const lane = gate.lane()

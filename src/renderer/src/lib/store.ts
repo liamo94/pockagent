@@ -1,3 +1,4 @@
+import { isWorker } from '@shared/hand-offs'
 import type { MergeRequest } from '@shared/merges'
 import type { CarryOn } from '@shared/waiting'
 import type { ToolChoices, ToolGroup } from '@shared/model-tools'
@@ -2142,7 +2143,8 @@ export const useStore = create<StoreState>()((set, get) => {
     async setProvider(providerId) {
       const { providers, chats, settings } = get()
       const models = providers.find((p) => p.id === providerId && p.connected)?.models ?? []
-      const recent = chats.map((c) => c.model) // newest first
+      // Newest first; not workers', whose cheap model you didn't pick.
+      const recent = chats.filter((c) => !isWorker(c)).map((c) => c.model)
       const model = pickModelForProvider(models, recent, settings?.defaultModel ?? null)
       if (model) await get().setModel(model)
     },

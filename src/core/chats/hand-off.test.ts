@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it, vi } from 'vitest'
 import { MockLanguageModelV4 } from 'ai/test'
 import type { LanguageModelV4Prompt, LanguageModelV4StreamPart } from '@ai-sdk/provider'
@@ -250,6 +253,9 @@ describe('hand_off', () => {
     ])
     // Nothing is sent to a worker's chat, or saved there.
     await expect(service.send(workers[0]!.id, 'Hello?', [])).rejects.toThrow('worker’s chat')
+    // Nor kept from the inspector's replay.
+    const replay = { label: { kind: 'replay', chatId: workers[0]!.id, messageId: 'm' }, duration: 1 }
+    await expect(service.keepReplay(replay as never)).rejects.toThrow('worker’s chat')
     expect(await store.listMessages(workers[0]!.id)).toHaveLength(2)
     // Deleted with their parent, and back with it.
     await store.deleteChat(chat.id)
@@ -366,6 +372,85 @@ describe('hand_off', () => {
     // Waking carries on neither the worker nor anything else.
     await service.wake()
     expect((await store.listMessages(streamer.id)).filter((m) => m.role === 'assistant')).toHaveLength(1)
+  })
+
+  it('starts no worker waiting its turn while the Mac sleeps, and starts it on waking', async () => {
+    const chatModel = scripted(({ worker, results }) => {
+      if (worker?.includes('Ask')) {
+        return results === 0 ? { parts: [call('look_up', { thing: 'x' }, 'w1')] } : { parts: say('x is 42.') }
+      }
+      if (worker?.includes('Stream')) return { parts: say('Working…'), hang: true }
+      if (worker) return { parts: say('Later done.') }
+      if (results === 0)
+        return {
+          parts: [
+            call('hand_off', { task: 'Ask', brief: 'Ask.' }, 'h1'),
+            call('hand_off', { task: 'Stream', brief: 'Stream.' }, 'h2'),
+            call('hand_off', { task: 'Later', brief: 'Later.' }, 'h3'),
+          ],
+        }
+      return { parts: say('Done.') }
+    })
+    const { store, service, approvals } = setup(chatModel, { caps: { atOnce: 2 } })
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Go', [])
+    await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true), { timeout: 5000 })
+    await service.sleep()
+    const streamer = (await store.listChats()).find((c) => c.handOff === 'h2')!
+    await vi.waitFor(async () => expect((await reply(store, streamer.id)).status).toBe('stopped'), { timeout: 5000 })
+    // The stopped one freed a place, but the third waits for the Mac to wake.
+    await new Promise((resolve) => setTimeout(resolve, 50))
+    expect((await store.listChats()).some((c) => c.handOff === 'h3')).toBe(false)
+    await service.wake()
+    await approvals.answer(chat.id, 'h1~w1', { allow: 'once' })
+    await ended(store, chat.id)
+    const rows = toolParts(await reply(store, chat.id))
+    expect(rows.find((p) => p.toolCallId === 'h3')!.subagent).toMatchObject({
+      state: 'completed',
+      answer: 'Later done.',
+    })
+  })
+
+  it('settles a stopped worker’s card in the parent, rather than leave it asking', async () => {
+    const chatModel = scripted(({ worker, results }) => {
+      if (worker) return results === 0 ? { parts: [call('look_up', { thing: 'x' }, 'w1')] } : { parts: say('x.') }
+      return results === 0
+        ? { parts: [call('hand_off', { task: 'Look up x', brief: 'Look up x.' }, 'h1')] }
+        : { parts: say('Done.') }
+    })
+    const { store, service, approvals } = setup(chatModel)
+    const chat = await store.createChat(model)
+    await service.send(chat.id, 'Go', [])
+    await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true), { timeout: 5000 })
+    expect(await service.stopSubagent(chat.id, 'h1')).toBe(true)
+    await ended(store, chat.id)
+    expect(approvals.waitingIn(chat.id)).toBe(false)
+    const card = toolParts(await reply(store, chat.id)).find((p) => p.toolCallId === 'h1~w1')!
+    expect([card.state, card.error]).toEqual(['error', 'Stopped before it ran.'])
+  })
+
+  it('tells a worker in a project its folder, but not the project’s instructions or files', async () => {
+    const chatModel = scripted(({ worker, results }) => {
+      if (worker) return { parts: say('ok') }
+      return results === 0
+        ? { parts: [call('hand_off', { task: 'Sum', brief: 'What is 2 + 2?' }, 'h1')] }
+        : { parts: say('Done.') }
+    })
+    const { store, service } = setup(chatModel)
+    const folder = mkdtempSync(join(tmpdir(), 'pockagent-hand-off-'))
+    const project = await store.createProject('Secret app', folder)
+    await store.updateProject(project.id, { instructions: 'Use the codename Bluebird.' })
+    const chat = await store.createChat(model, { folder })
+    await service.send(chat.id, 'Go', [])
+    await ended(store, chat.id)
+    const systemOf = (worker: boolean) =>
+      textOf(
+        chatModel.doStreamCalls.find((c) => textOf(c.prompt, 'system').includes(PROMPTS.worker) === worker)!.prompt,
+        'system',
+      )
+    expect(systemOf(false)).toContain('Bluebird')
+    expect(systemOf(true)).not.toContain('Bluebird')
+    expect(systemOf(true)).toContain(`name="${folder.split('/').at(-1)}"`)
   })
 
   it('queues workers past the caps and refuses past a reply’s', async () => {

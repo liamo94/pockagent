@@ -4064,6 +4064,19 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             their workers out; workers' cheap models counted as models you used lately. Finding a
             chat's workers read every chat, and the purge erases one chat at a time: an index
             (`chats_workers`) now.
+          - **Review after merge** (Codex, 2 January 2027; 11 findings, all fixed in a follow-up
+            PR): a worker in a project was sent the project's instructions, notes and agent files
+            and the folder's listing and git state, not only its brief (it now gets the folder's
+            name alone); a card waiting in a reply with a set shape (/shape) never showed, so the
+            reply hung; a worker waiting its turn started while the Mac slept, once a stopped one
+            freed its place (the gate pauses till wake); Stop on one worker's row didn't let it go
+            after two seconds as the parent's Stop does; a stopped worker's card stayed in the
+            parent, asking for nothing (its open calls are settled as stopped); a Retry or carry-on
+            began the reply's count of 20 again; Keep as reply in the inspector wrote in a
+            worker's chat; workers' models counted in switching provider from the palette; export,
+            import and Remove key counted workers as chats; a worker's model named by provider
+            alone could change between its card and its start (picked once a call now); and a
+            worker's first step skipped the spending check after waiting for MCP servers.
           - **Not yet:** regenerating a reply leaves its workers' chats (hidden, still counted
             under the parent); an older pockagent opening the same data lists workers as chats; a
             worker let go after Stop that goes on to spend shows it in Usage but not in its row or

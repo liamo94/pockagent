@@ -39,8 +39,11 @@ export interface WorkerEnd {
 
 /** What the runner does for the tool: makes the worker and runs it, once the gate lets it start. */
 export interface WorkerRunner {
-  /** The model a name picks, checked (start_chat's pickNamedModel), or the default worker model. */
-  pickModel(name: string | undefined): Promise<{ name: string }>
+  /**
+   * The model the call's `model` picks, checked (start_chat's pickNamedModel), or the default worker
+   * model. Picked once a call, when its card asks or it first runs: the same for the rest of it.
+   */
+  pickModel(ask: HandOffInput): Promise<{ name: string }>
   /**
    * What the card says when the call asks every time, as start_chat's does on another model with
    * Settings → Tools' Ask before another model on; false when it doesn't.
@@ -53,7 +56,7 @@ export interface WorkerRunner {
   /** It got its turn but never ran to the end (the spending limit, or its chat couldn't be made): the row says so. */
   ended(toolCallId: string, how: 'failed' | 'stopped'): void
   /** Makes the worker and runs it to the end. */
-  run(ask: HandOffInput & { schema?: JsonSchema }, context: ToolContext): Promise<WorkerEnd>
+  run(ask: HandOffInput, schema: JsonSchema | undefined, context: ToolContext): Promise<WorkerEnd>
 }
 
 /** A reply's own count of its hand-offs. */
@@ -71,12 +74,28 @@ export interface ReplyLane {
 export class HandOffGate {
   private running = 0
   private waiting: { lane: ReplyLane; go: () => void }[] = []
+  /** The Mac is asleep: nobody new starts, as a worker's requests would be cut off. */
+  private paused = false
 
   constructor(private readonly caps: () => HandOffCaps) {}
 
-  /** A new reply's lane. */
-  lane(): ReplyLane {
-    return { started: 0, running: 0 }
+  /** A reply's lane: `started` of its hand-offs ran before (a Retry, or carrying on after sleep). */
+  lane(started = 0): ReplyLane {
+    return { started, running: 0 }
+  }
+
+  /**
+   * The Mac is going to sleep: whoever waits keeps waiting, even when a worker the sleep stopped
+   * frees a place, and whoever comes waits too. `resume` lets them in.
+   */
+  pause(): void {
+    this.paused = true
+  }
+
+  /** The Mac is awake: whoever waits starts, as places allow. */
+  resume(): void {
+    this.paused = false
+    this.next()
   }
 
   /** How many run across the app now. */
@@ -130,7 +149,7 @@ export class HandOffGate {
 
   private fits(lane: ReplyLane): boolean {
     const { atOnce, app } = this.caps()
-    return lane.running < atOnce && this.running < app
+    return !this.paused && lane.running < atOnce && this.running < app
   }
 
   private take(lane: ReplyLane): void {
@@ -223,7 +242,7 @@ export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers:
       }
       // Its model and the spending limit, before it takes a place, and the limit again once it has
       // one: others may have spent while it waited.
-      await workers.pickModel(input.model)
+      await workers.pickModel(input)
       await workers.mayStart(input)
       const release = await gate.enter(lane, context.signal, () => {
         if (context.toolCallId) workers.queued(context.toolCallId)
@@ -231,7 +250,7 @@ export function handOffTool(deps: { gate: HandOffGate; lane: ReplyLane; workers:
       let end: WorkerEnd
       try {
         await workers.mayStart(input)
-        end = await workers.run({ ...input, ...(schema && { schema }) }, context)
+        end = await workers.run(input, schema, context)
       } catch (error) {
         if (context.toolCallId) workers.ended(context.toolCallId, context.signal.aborted ? 'stopped' : 'failed')
         release()

@@ -55,7 +55,8 @@ export async function writeExport(
   }
   zip.end()
   for (const chunk of pending.splice(0)) await write(chunk)
-  return rows.chats.length
+  // The chats you'd see: not workers' hidden ones (hand_off), which go with theirs.
+  return rows.chats.filter((c) => !c.hand_off).length
 }
 
 /**

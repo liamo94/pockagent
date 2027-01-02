@@ -177,6 +177,21 @@ describe('Export everything and import (11.4)', () => {
     expect([rows.prompts, rows.personas, rows.projects, rows.memories].flat()).toEqual([])
   })
 
+  it('takes a chat’s workers (hand_off) with it, but counts only the chats you see', async () => {
+    const { store: from, chatId } = await source()
+    await from.createChat(model, { startedFrom: chatId, handOff: 'h1' })
+    const chunks: Uint8Array[] = []
+    const count = await writeExport(from, async (chunk) => void chunks.push(chunk), { chatIds: [chatId] })
+    expect(count).toBe(1)
+    const zip = new Uint8Array(Buffer.concat(chunks))
+    expect(readExport(zip).rows.chats).toHaveLength(2)
+    const into = new SqliteChatStore(':memory:')
+    expect(importInto(into, zip).summary.chats).toBe(1)
+    expect((await into.listChats()).filter((c) => c.handOff)).toHaveLength(1)
+    // The second time, it's already here: once, not twice.
+    expect(importInto(into, zip).summary.alreadyHere).toBe(1)
+  })
+
   it('says what’s wrong with a file that isn’t one it can read', () => {
     expect(() => readExport(strToU8('hello'))).toThrow('isn’t a zip')
     expect(() => readExport(zipSync({ 'notes.txt': strToU8('x') }))).toThrow('no pockagent.json')
