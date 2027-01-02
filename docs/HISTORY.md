@@ -2337,4 +2337,4 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
   toward the chat's. A plan review found fourteen holes first (DECISIONS.md). #655
 - **Its review after merge** (Codex): eleven fixes, among them a worker no longer sent the
   project's instructions and files, cards that show in a reply with a set shape, no worker starting
-  while the Mac sleeps, and a Retry that no longer resets the reply's count (DECISIONS.md). #PR
+  while the Mac sleeps, and a Retry that no longer resets the reply's count (DECISIONS.md). #656
