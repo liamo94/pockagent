@@ -2335,3 +2335,6 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
   parent. Several run at once (4 per reply, the rest queued; 20 per reply; 8 across the app, in
   Settings → Tools), one level deep. Each is a hidden chat deleted with its parent; its cost counts
   toward the chat's. A plan review found fourteen holes first (DECISIONS.md). #655
+- **Its review after merge** (Codex): eleven fixes, among them a worker no longer sent the
+  project's instructions and files, cards that show in a reply with a set shape, no worker starting
+  while the Mac sleeps, and a Retry that no longer resets the reply's count (DECISIONS.md). #656

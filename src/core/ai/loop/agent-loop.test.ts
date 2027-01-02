@@ -93,6 +93,16 @@ describe('runAgent', () => {
     expect(model.doStreamCalls[0]!.tools).toBeUndefined()
   })
 
+  it('checks beforeStep before the first step too, and sends nothing when it throws', async () => {
+    const model = new MockLanguageModelV4({ doStream: [reply(say('Hi!'))] })
+    const beforeStep = async (): Promise<void> => {
+      throw new Error('Past your limit.')
+    }
+    const { result } = run(model, [], { beforeStep })
+    await expect(result).rejects.toThrow('Past your limit.')
+    expect(model.doStreamCalls).toHaveLength(0)
+  })
+
   it('passes the thinking level on, and says what each request was sent', async () => {
     const withBody = (body: unknown) => async () => ({ ...reply(say('Hi!')), request: { body } })
     const model = new MockLanguageModelV4({ doStream: withBody({ output_config: { effort: 'high' } }) })

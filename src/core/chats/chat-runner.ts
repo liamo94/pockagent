@@ -40,6 +40,7 @@ import type {
   ToolOutcome,
   SubagentRun,
   ToolPart,
+  ToolState,
   StepLimitPart,
   SignInPart,
   FolderServersPart,
@@ -500,6 +501,8 @@ export class ChatRunner {
    * `wait` ms).
    */
   async stopForSleep(wait = 2000): Promise<string[]> {
+    // No worker waiting its turn starts while the Mac sleeps, though one stopped here frees its place.
+    this.deps.handOffs?.pause()
     const stopped: string[] = []
     const workers: [string, Run][] = []
     for (const [chatId, run] of this.runs) {
@@ -535,6 +538,11 @@ export class ChatRunner {
     while (saving.some((id) => this.runs.has(id)) && Date.now() < until)
       await new Promise((done) => setTimeout(done, 50))
     return stopped
+  }
+
+  /** The Mac is awake (12.26): workers waiting their turn may start again. */
+  woke(): void {
+    this.deps.handOffs?.resume()
   }
 
   /**
@@ -1095,6 +1103,8 @@ export class ChatRunner {
           () => tools,
           () => !!search,
           () => outsideEarlier,
+          // A Retry or a carry-on goes on in the same reply: its hand-offs so far count.
+          message.parts.filter((p) => p.type === 'tool' && p.toolName === HAND_OFF_TOOL).length,
         ),
       )
     }
@@ -2416,6 +2426,7 @@ export class ChatRunner {
     const models = await providers.models()
     const model = models.find((m) => sameModel(m, chat.model))
     const project = projectOf(chat.folder, await store.listProjects())
+    const worker = isWorker(chat)
     // With no project, the model may offer to link one: once a chat, so it doesn't ask on every
     // reply, and not in local-only mode, where no agent may work in it.
     const offersLink =
@@ -2452,21 +2463,28 @@ export class ChatRunner {
       // Listed only where the model can load them: it takes tools.
       skills: providers.takesTools?.(chat.model) === false ? '' : skillsText(this.modelSkills(chat)),
       pinned: await store.listPins(chat.id),
+      // A worker knows only its brief (hand_off): its folder's name, for its tools, but not the
+      // project's instructions, notes or agent files, nor the folder's files or git state, which the
+      // parent puts in the brief if they matter.
       project: project && {
         name: project.name,
-        instructions: project.instructions,
-        notes: project.notes,
+        instructions: worker ? '' : project.instructions,
+        notes: worker ? [] : project.notes,
         // Claude Code working in the folder reads its CLAUDE.md itself (9.12), so it isn't sent twice.
-        files: project.agentFiles && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
+        files:
+          project.agentFiles && !worker && !this.worksIn(chat, chat.model) ? await readAgentFiles(project.folder) : [],
         knowledge: this.searchesKnowledge(chat, chat.model),
       },
       // Claude Code working in the folder sees it itself. Its model can't change the files there, so
       // it marks replies that needed to, for Claude Code (9.17); not in local-only mode, where
       // neither harness may run.
-      folder:
-        chat.folder && !this.worksIn(chat, chat.model)
-          ? await this.folderContext(chat.folder, !settings.settings.localOnly, filesFolder(chat))
-          : null,
+      folder: !chat.folder
+        ? null
+        : worker
+          ? { name: folderName(chat.folder), path: shortPath(chat.folder, homedir()), tree: '' }
+          : !this.worksIn(chat, chat.model)
+            ? await this.folderContext(chat.folder, !settings.settings.localOnly, filesFolder(chat))
+            : null,
     })
     return { ...built, offersLink }
   }
@@ -2582,6 +2600,7 @@ export class ChatRunner {
     tools: () => Tool[],
     searches: () => boolean,
     outsideEarlier: () => boolean,
+    earlier: number,
   ): Tool {
     const gate = this.deps.handOffs!
     const subagent = (toolCallId: string, change: Partial<SubagentRun>): void =>
@@ -2613,27 +2632,36 @@ export class ChatRunner {
       const callsTools = this.deps.providers.takesTools?.(small) !== false && info?.capabilities?.tools !== false
       return callsTools ? small : chat.model
     }
+    // A call's model, picked once: a name like "OpenAI" goes by the chats you used lately, which could
+    // change between the card asking and the worker starting.
+    const picked = new WeakMap<HandOffInput, Promise<ModelRef>>()
+    const modelOf = (ask: HandOffInput): Promise<ModelRef> => {
+      let model = picked.get(ask)
+      if (!model) picked.set(ask, (model = modelFor(ask.model)))
+      return model
+    }
     return handOffTool({
       gate,
-      lane: gate.lane(),
+      lane: gate.lane(earlier),
       workers: {
-        pickModel: async (name) => ({ name: modelName(await this.deps.providers.models(), await modelFor(name)) }),
+        pickModel: async (ask) => ({ name: modelName(await this.deps.providers.models(), await modelOf(ask)) }),
         // On a model it names, as start_chat does, when Settings → Tools says to ask first.
-        asksFor: async ({ task, model }) => {
+        asksFor: async (ask) => {
+          const { task, model } = ask
           if (!model?.trim() || !this.deps.settings.settings.askBeforeOtherModel) return false
           const models = await this.deps.providers.models()
-          const target = await modelFor(model).catch(() => null)
+          const target = await modelOf(ask).catch(() => null)
           if (!target || sameModel(target, defaultModel(models))) return false
           return `Hand off “${task.trim() || 'a task'}” to a worker on ${modelName(models, target)}`
         },
-        mayStart: async ({ model }) => {
-          const past = await this.deps.spending?.stops((await modelFor(model)).providerId)
+        mayStart: async (ask) => {
+          const past = await this.deps.spending?.stops((await modelOf(ask)).providerId)
           if (past) throw new Error(pastLimitMessage(past).replace('so it didn’t go', 'so the worker didn’t start'))
         },
         queued: (toolCallId) => subagent(toolCallId, { state: 'queued' }),
         ended: (toolCallId, how) => subagent(toolCallId, { state: how, stoppable: undefined }),
-        run: async (ask, context) =>
-          this.runWorker({ chat, run, live }, ask, await modelFor(ask.model), {
+        run: async (ask, schema, context) =>
+          this.runWorker({ chat, run, live }, { ...ask, ...(schema && { schema }) }, await modelOf(ask), {
             handOffId: context.toolCallId!,
             signal: context.signal,
             readOutside: !!context.readOutside,
@@ -2719,8 +2747,20 @@ export class ChatRunner {
     // Once the parent has its answer (or stopped waiting), nothing more of it goes into the parent's
     // reply, which may be saved by then.
     let detached = false
+    // Each of its calls' latest state, so the ones it never finished can be settled in the parent's
+    // reply when it ends: a card left waiting there would go on asking for nothing.
+    const states = new Map<string, ToolState>()
+    const settle = (): void => {
+      for (const [id, state] of states) {
+        if (state !== 'awaiting-approval' && state !== 'running' && state !== 'queued') continue
+        const error = state === 'running' ? 'Stopped before it finished.' : 'Stopped before it ran.'
+        live.onEvent?.({ type: 'tool-state', toolCallId: mirrored(id), state: 'error', error })
+      }
+      states.clear()
+    }
     const mirror = (event: AgentEvent): void => {
       if (detached) return
+      if (event.type === 'tool-call' || event.type === 'tool-state') states.set(event.toolCallId, event.state)
       if (event.type === 'tool-call') {
         asked.set(event.toolCallId, { toolName: event.toolName, input: event.input, provider: !!event.provider })
         if (event.provider && event.state === 'done') outside = true
@@ -2793,13 +2833,23 @@ export class ChatRunner {
         if (how.signal.aborted) stopAll()
       })
       // Stopped, the parent doesn't wait long for it to save (it could be starting MCP servers, which
-      // take no Stop): it saves in its own time.
+      // take no Stop): it saves in its own time. Stopped with the parent, on its row, or by the Mac's
+      // sleep: each aborts its own run.
+      const own = this.runs.get(made.id)?.controller.signal
       const stopped = new Promise<'gone'>((resolve) => {
-        const gone = (): void => void setTimeout(() => resolve('gone'), WORKER_STOP_WAIT)
-        if (how.signal.aborted) gone()
-        else how.signal.addEventListener('abort', gone, { once: true })
+        let waiting = false
+        const gone = (): void => {
+          if (waiting) return
+          waiting = true
+          setTimeout(() => resolve('gone'), WORKER_STOP_WAIT)
+        }
+        for (const signal of [how.signal, own]) {
+          if (signal?.aborted) gone()
+          else signal?.addEventListener('abort', gone, { once: true })
+        }
       })
       const ended = await Promise.race([finished, stopped])
+      settle()
       const slept = !!(link.slept || parent.run.slept)
       if (ended === 'gone') {
         detached = true

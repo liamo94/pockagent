@@ -187,8 +187,10 @@ export interface AgentRun {
    */
   makeRoom?: (context: ModelContext, counted: CountedInput | null) => Promise<ModelContext | null>
   /**
-   * Before each step after the first: throws to stop the run there, as a background task does once
-   * it's past your spending limit (14.4). Its tools' results so far stay in the reply.
+   * Before each step, the first too: throws to stop the run there, as a background task or a worker
+   * does once it's past your spending limit (14.4). Its tools' results so far stay in the reply.
+   * Checked before the first as well because a worker may wait (MCP servers starting) after the
+   * check that let it start, while others spend.
    */
   beforeStep?: () => Promise<void>
   /** A provider whose searches come back only in its metadata (Gemini): the queries each call ran. */
@@ -231,7 +233,7 @@ export async function runAgent(run: AgentRun, onEvent: (event: AgentEvent) => vo
   const read = { outside: !!run.readOutside }
 
   for (let step = 1; ; step++) {
-    if (step > 1) await run.beforeStep?.()
+    await run.beforeStep?.()
     // What you sent between steps goes in after the tools' results, before the model goes on (9.5).
     const steer = step > 1 ? run.takeSteers?.() : null
     if (steer) {

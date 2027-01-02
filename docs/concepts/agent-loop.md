@@ -196,7 +196,11 @@ brief, and may name a model (a cheap one by default, Settings → Tools) and a s
 A worker is a **fresh agent loop**: `runAgent` again, with a system prompt that says it's a worker
 and one user message, the brief. It knows nothing the parent knew unless the brief says so, which
 is the point: the pages it reads and the calls it makes fill its own context, and only its last
-message comes back, as the hand_off call's result.
+message comes back, as the hand_off call's result. Nothing rides along in its system prompt
+either: in a project it's told the folder's name, for its tools, but not the project's
+instructions, notes or files, nor the folder's listing or git state. Those would cost every worker
+the tokens, and go to its provider, which may not be the parent's; the parent puts in the brief
+what matters.
 
 - **Fan-out and fan-in in one step.** A model can ask for several tools in one step. hand_off is
   `alongside`, so three hand_off calls start three workers at once (fan-out), and the parent's
@@ -217,8 +221,10 @@ message comes back, as the hand_off call's result.
   model calls, so one step could start fifty and spend for fifty. So a reply runs 4 at once and
   queues the rest (queued, not refused, so the model doesn't have to retry), starts at most 20,
   and 8 run across the app (`HandOffGate`). The spending limit is checked before a worker starts,
-  again when it gets its turn, and before each of its steps. Limits belong in the tool, not the
-  prompt: a model told "at most four" will usually listen, but a tool that counts always does.
+  again when it gets its turn, and before each of its steps, the first included. Limits belong in
+  the tool, not the prompt: a model told "at most four" will usually listen, but a tool that counts
+  always does. The count is the reply's, not the request's: a Retry or a carry-on after sleep goes
+  on in the same reply, and its earlier hand-offs still count.
 
 ## Why we wrote it ourselves
 
