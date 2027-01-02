@@ -55,6 +55,9 @@ export function enterLabel(value: string | null | undefined, page: string | null
       return 'Run'
     case 'chat':
       return page === null || page === 'chat' || page === 'running' ? 'Open chat' : 'Choose'
+    // A worker on the Running page opens the chat whose reply started it.
+    case 'worker':
+      return 'Open chat'
     case 'model':
       return page === null || page === 'model' ? 'Switch model' : 'Choose'
     case 'prompt':

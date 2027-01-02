@@ -2292,7 +2292,7 @@ this model can't see)]`. Free, and the charts still go as numbers. Not Vision's 
   - **Archive in one click:** pointing at a row shows Archive beside ⋯ (Unarchive on an
     archived row). Its folder's name and tags make room while you point, so the title stays put;
     Tab reaches it too.
-  - **How long a reply has run,** "5s", "1m" beside the spinner and on ⌘K's Running chats
+  - **How long a reply has run,** "5s", "1m" beside the spinner and on ⌘K's Running page
     (Liam: "1s, 2s, 3s... 59s, 1m"; it was a clock, "1:12", until then): seconds for the first
     minute, then whole minutes, then hours. The status tracker stamps a busy status with `since`
     as a chat becomes busy and keeps it through summarising, retries and waiting for you
@@ -4169,6 +4169,15 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             it. Left: worker branches with commits stay until you delete them.
           - **Not yet:** a real Claude Code or Codex run (checked with scripted harnesses and
             Mock); a worker's copy set up (`node_modules`); merging a worker's commits for you.
+          - **⌘K's Running page** (the second PR): Running chats… is now Running… (its aliases
+            keep "running chats"). Workers come first, from the live replies' hand-off rows
+            (`runningHandOffs` in `shared/hand-offs.ts`, `messages.runningWorkers`), asked for
+            again each second while the page is open rather than pushed: it's a local call, only
+            while you look, and the rows' time and cost move anyway. Each opens its parent chat;
+            Stop, or ⌘⌫ on the highlighted one, stops that worker as the row's Stop does. Then
+            chats replying, whose line already says what a background command or worker they
+            wait on, then chats waiting on a merge, another chat or a timer. The command's count
+            takes those waits in. A worker's own chat isn't listed apart: its parent's row is it.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as
           Liam chose, on the merge card (when a check it waits for failed), the chip's menu (when
           the pull request's counted checks are failing) and the "Check failed" line. It sends
@@ -6565,8 +6574,8 @@ all.
   ⌘R, ⌥↑ or Delete chat won't act on a chat you can't see. Nor do Provider and Model, which pick the
   chat's model as the header does. App commands (New chat, Appearance, Expand) still work. So does
   ⌃Tab, which opens the chat.
-  - Stop (⌘.) is a chat command too, so it waits until you're back in the chat. "Running chats…"
-    still lists what's running.
+  - Stop (⌘.) is a chat command too, so it waits until you're back in the chat. "Running…" still
+    lists what's running.
 - **A shortcut inside the window that types needs ⌘ or ⌃.** A letter, digit, punctuation, Space,
   Enter or Tab with only ⇧ or ⌥ is refused, so ⇧A still types A, ⌥E still starts an accent and ⇧↩
   still starts a new line. ⌥ or ⇧ alone is fine with ⌫, an arrow or a function key (⌥↑ selects a
@@ -6855,7 +6864,8 @@ all.
     are listed.
   - The last row opens Settings to change them.
 - **Getting around in ⌘K:** Next unread chat opens the newest chat with a reply you haven't seen.
-  Running chats lists the chats with a reply or summary running. Reopen deleted chat brings back the
+  Running… lists the workers running, the chats with a reply or summary running, and the chats
+  waiting on a merge, another chat or a timer. Reopen deleted chat brings back the
   last chat you deleted, for as long as the app stays open. Undo on the toast also reopens the chat
   if it was open when you deleted it.
 - **App actions in ⌘K:** "Appearance: …" is a page with System, Light and Dark. Add API key opens

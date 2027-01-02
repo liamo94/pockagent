@@ -308,7 +308,7 @@ describe('COMMANDS', () => {
 
   it('help you get around other chats', () => {
     const titles = shown({ ...base, nextUnreadChatId: 'c2', runningChats: 2, deletedChat: { ...chat, title: 'Old' } })
-    expect(titles).toEqual(expect.arrayContaining(['Next unread chat', 'Running chats (2)…', 'Reopen “Old”']))
+    expect(titles).toEqual(expect.arrayContaining(['Next unread chat', 'Running (2)…', 'Reopen “Old”']))
   })
 
   it('switch chats only when there is somewhere to go', () => {

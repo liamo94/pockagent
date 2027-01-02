@@ -17,6 +17,9 @@ What's new in each version of pockagent, newest first.
 - Chats on Claude Code or Codex can hand off work too. The reply stays open while the workers run,
   saying what it's waiting on, and carries on by itself with their answers, in the same session.
   Anything you send meanwhile goes in with them. Stop stops the workers too.
+- ⌘K's Running chats is now Running…: every worker running in any chat comes first, with its
+  model, how long it's run, its cost and Stop (or ⌘⌫), then the chats replying, then the chats
+  waiting on a merge, another chat or a timer.
 - A chat on your own API key can now hand pieces of work to workers: each gets a brief, works on a
   cheaper model with a context of its own, and sends back its answer, so the pages it reads don't
   fill your chat. Several run at once, each as a "Hand off: …" row with its model, time and cost,

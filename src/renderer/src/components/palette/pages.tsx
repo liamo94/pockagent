@@ -84,7 +84,7 @@ export const PAGES: Record<PalettePage, Page> = {
   persona: { placeholder: 'Choose a persona…', Body: PersonaPage },
   pins: { placeholder: 'Search what’s pinned…', Body: PinsPage },
   chat: { placeholder: 'Search chats…', Body: ChatPage },
-  running: { placeholder: 'Search running chats…', Body: RunningPage },
+  running: { placeholder: 'Search what’s running…', Body: RunningPage },
   rename: { placeholder: 'New name…', Body: RenamePage, chip: 'Rename chat' },
   tags: { placeholder: 'Search tags, or type a new one…', Body: TagsPage, empty: 'Type a name for a new tag.' },
   snooze: {

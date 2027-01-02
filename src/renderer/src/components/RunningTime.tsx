@@ -4,7 +4,7 @@ import { useElapsed } from './Waiting'
 
 /**
  * "5s", "1m", how long a chat's reply has been running (12.19), from its status's `since`: beside the
- * sidebar's spinner and in ⌘K's Running chats. Ticks each second, so it isn't read out.
+ * sidebar's spinner and in ⌘K's Running page. Ticks each second, so it isn't read out.
  */
 export function RunningTime({ since, className }: { since: number; className?: string }) {
   const seconds = useElapsed(since, 1)
