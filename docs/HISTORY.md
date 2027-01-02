@@ -2326,3 +2326,12 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
   Claude Code's task messages, since most subagents run in the background. Tokens, not the cost the
   roadmap asked for: Claude Code says no subagent's cost. A plan review found seven holes first
   (DECISIONS.md). #654
+
+## hand_off on models on keys (2 January 2027)
+
+- **`hand_off` on models on keys** (step 2 of ROADMAP's "Agents that hand off work", now gone from
+  it). A chat on an API key hands work to workers: fresh agent loops that know only their brief,
+  on a cheap model by default, with the parent's tools under its mode and their cards in the
+  parent. Several run at once (4 per reply, the rest queued; 20 per reply; 8 across the app, in
+  Settings → Tools), one level deep. Each is a hidden chat deleted with its parent; its cost counts
+  toward the chat's. A plan review found fourteen holes first (DECISIONS.md). #655
