@@ -546,7 +546,7 @@ export class ChatRunner {
    * background. Resolves to the chats it stopped, once they've saved (or after
    * `wait` ms).
    */
-  async stopForSleep(wait = 2000): Promise<string[]> {
+  async stopForSleep(wait = WORKER_STOP_WAIT + 1500): Promise<string[]> {
     // No worker waiting its turn starts while the Mac sleeps, though one stopped here frees its place.
     this.deps.handOffs?.pause()
     this.asleep = true
@@ -558,8 +558,9 @@ export class ChatRunner {
         continue
       }
       // Held open between turns for its workers (hand_off): nothing of its own is on the network.
-      // Its workers stop below; their answers wait for the Mac to wake.
-      if (run.holding) continue
+      // Its workers stop below; their answers wait for the Mac to wake. One you stopped already is
+      // only saving: it stays stopped by you.
+      if (run.holding || run.controller.signal.aborted) continue
       const status = this.deps.statuses.get(chatId)
       // Nor one waiting for commands it left running in the background: nothing is on the network
       // meanwhile, and they carry on after the Mac wakes.
@@ -1290,16 +1291,21 @@ export class ChatRunner {
     // stays open for their answers, which come in as its next turn (below). They stop with the
     // reply, or once it ends however it ends.
     const inboxStop = new AbortController()
+    // Once the reply is saved, a worker ending late changes nothing of it.
+    let inboxDone = false
     const inbox =
       work && !worker && this.handsOff(chat, model, 0, run)
-        ? new HandOffInbox(inboxStop.signal, (toolCallId, said) =>
-            // The row keeps what its worker came to, for a reply that doesn't carry on the session.
-            onEvent({
-              type: 'tool-state',
-              toolCallId,
-              state: this.toolPart(live, toolCallId)?.state ?? 'done',
-              output: said,
-            }),
+        ? new HandOffInbox(
+            inboxStop.signal,
+            (toolCallId, said) =>
+              // The row keeps what its worker came to, for a reply that doesn't carry on the session.
+              inboxDone ||
+              onEvent({
+                type: 'tool-state',
+                toolCallId,
+                state: this.toolPart(live, toolCallId)?.state ?? 'done',
+                output: said,
+              }),
           )
         : null
     if (inbox && work) {
@@ -1514,6 +1520,17 @@ export class ChatRunner {
         // (a moment at most) before the reply is saved.
         inboxStop.abort()
         await inbox.ended(WORKER_STOP_WAIT + 500)
+        inboxDone = true
+        // What they came to that the session never heard (the reply stopped, say): the next message
+        // that carries the session on tells it, as a new session reads it from the rows.
+        const unheard = inbox.take(true)
+        if (unheard) {
+          const now = await this.deps.store.getChat(chatId).catch(() => null)
+          if (now?.harnessSession)
+            await this.deps.store
+              .updateChat(chatId, { harnessSession: { ...now.harnessSession, unheard } })
+              .catch(() => {})
+        }
       }
       if (attempt.ok && usage) attempt = { ...attempt, usage }
     }
@@ -1870,6 +1887,14 @@ export class ChatRunner {
     // Starting a new session from the chat, it reads its own replies saying it made those changes:
     // the note goes then too.
     const undone = saved?.folder === folder ? (saved.undone ?? []) : []
+    const note = [
+      undone.length &&
+        `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
+      // Its workers' answers after its last reply ended: only a session carried on needs telling.
+      carriesOn && saved.unheard,
+    ]
+      .filter(Boolean)
+      .join('\n\n')
     const work: HarnessWork = {
       folder,
       // A worktree is trusted as the folder it came from is, and it's told where it is.
@@ -1886,9 +1911,7 @@ export class ChatRunner {
       sessionId: carriesOn ? saved.id : null,
       ...(carriesOn && saved.preface && { preface: saved.preface }),
       ...(this.deps.pullRequestBase && { reviewBase: () => this.deps.pullRequestBase!(folder) }),
-      ...(undone.length && {
-        note: `(Before this message, the user undid your changes to ${undone.join(', ')}: those files are back as they were before that turn. Read them again before relying on them.)`,
-      }),
+      ...(note && { note }),
       ...(snapshot?.kind === 'copies' &&
         snapshots && { beforeEdit: (path: string) => snapshots.beforeEdit(snapshot, path) }),
       onSession: (id, started) => {

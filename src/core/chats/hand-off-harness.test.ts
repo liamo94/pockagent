@@ -345,11 +345,16 @@ const textIn = (content: unknown): string =>
  * would call it, and ends; a later turn says what it heard.
  */
 function harnessParent(tasks: string[], later: (heard: string) => string = (heard) => `Heard: ${heard}`) {
-  const turns: { session?: string; spentBefore?: number; heard: string }[] = []
+  const turns: { session?: string; spentBefore?: number; heard: string; note?: string }[] = []
   const run: RunClaude = (input) => ({
     messages: (async function* () {
       const work = input.work!
-      turns.push({ session: work.sessionId ?? undefined, spentBefore: work.spentBefore, heard: textIn(input.content) })
+      turns.push({
+        session: work.sessionId ?? undefined,
+        spentBefore: work.spentBefore,
+        heard: textIn(input.content),
+        ...(work.note && { note: work.note }),
+      })
       yield { type: 'system', subtype: 'init', session_id: 'parent-session' } as unknown as SDKMessage
       if (turns.length === 1) {
         const tool = work.tools!.find((t) => t.name === 'hand_off')!
@@ -507,6 +512,17 @@ describe('hand_off from a parent on Claude Code', () => {
     // The worker's own run ended too, and its row says so for a later reply.
     expect(service.isRunning(worker.id)).toBe(false)
     expect(String(row.output)).toMatch(/^The worker for “Slow” (answered|didn’t finish)/)
+    // The next message carries the session on, and tells it what the worker came to, once.
+    expect((await store.getChat(chat.id))?.harnessSession?.unheard).toMatch(/“Slow”/)
+    await service.send(chat.id, 'What did it find?', [])
+    await vi.waitFor(() => expect(parent.turns).toHaveLength(2), { timeout: 5000 })
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false), { timeout: 5000 })
+    // (The note goes in ahead of the message, as the undo note does.)
+    expect(parent.turns[1]).toMatchObject({ session: 'parent-session' })
+    expect(parent.turns[1]!.heard).toMatch(/The worker for “Slow” answered:[\s\S]*What did it find\?$/)
+    expect(parent.turns[1]!.note).toMatch(/^\(From pockagent, not the user: answers from the workers/)
+    expect(parent.turns[1]!.note).toContain('The worker for “Slow”')
+    expect((await store.getChat(chat.id))?.harnessSession?.unheard).toBeUndefined()
   })
 
   it('keeps on each row what its worker came to when the Mac sleeps during the parent’s own turn', async () => {

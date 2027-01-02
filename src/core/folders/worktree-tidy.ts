@@ -293,19 +293,21 @@ async function lookOf(tree: ChatWorktree): Promise<string> {
 }
 
 /**
- * When `chat` was marked done, or null. A worker (hand_off) is never marked done itself: it's done
- * when its parent is, and its copy goes then.
- */
-/**
  * A worker's copy (hand_off) kept only for its commits goes anyway, its branch staying: its answer
  * named the branch for the parent to bring them in, whose `git cherry-pick` makes new commits, so
- * git would keep every copy that changed anything for good. Nothing is lost: the commits stay.
+ * git would keep every copy that changed anything for good. Nothing is lost: the commits stay on
+ * the branch. Only while the copy is on its branch's tip: commits on a detached HEAD would go.
  */
 function keepBranchOnly(chat: Chat, answer: Settled): Settled {
   if (!chat.handOff || answer.removable || !answer.kept.every((k) => k.kind === 'commits')) return answer
+  if (!answer.at.head || answer.at.head !== answer.at.branch) return answer
   return { ...answer, removable: true, branchDeletable: false, kept: [] }
 }
 
+/**
+ * When `chat` was marked done, or null. A worker (hand_off) is never marked done itself: it's done
+ * when its parent is, and its copy goes then.
+ */
 function doneWhen(chat: Chat | null | undefined, chats: Chat[]): number | null {
   if (!chat) return null
   if (!chat.handOff) return chat.archivedAt
