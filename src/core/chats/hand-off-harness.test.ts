@@ -398,6 +398,7 @@ describe('hand_off from a parent on Claude Code', () => {
     expect(text).toContain('Heard:')
     const row = toolParts(reply).find((r) => r.toolCallId === 'toolu_0')!
     expect(String(row.output)).toMatch(/^Started a worker on Test for “Count files”/)
+    expect(row.summary).toBe('Hand off: Count files')
     expect(row.subagent).toMatchObject({ background: true, state: 'completed' })
     expect((await store.listMessages(chat.id)).filter((m) => m.role === 'assistant')).toHaveLength(1)
   })
