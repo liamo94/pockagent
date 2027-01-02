@@ -80,6 +80,8 @@ export interface HarnessWork {
    * multi_agent), so the tree stays one level deep and inside the caps.
    */
   noSubagents?: true
+  /** A worker whose parent's reply couldn't search the web: nor can it (no WebSearch or WebFetch). */
+  noWeb?: true
   /** MCP servers to give it, in Claude Code's own config format, by name (9.24's folder consent). */
   mcpServers?: Record<string, unknown>
   /**

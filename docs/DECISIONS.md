@@ -4134,6 +4134,32 @@ never` and `danger-full-access`, its own full access, so its commands reach the 
             were left behind; a refused hand-off said it had started; hand_off offered side by side,
             in quick answers and in pockagent's conflict fix; a worker's mode judged against the
             chat's rather than the reply's.
+          - **PR review** (a fresh reviewer, 10 findings, all fixed but the last two noted):
+            - A worker on Claude Code or Codex with no folder (plain chat, reading pages) asked in
+              its own hidden chat, where nobody could answer: its cards go to the parent now, as at
+              work.
+            - A reply ending mid-turn (Stop, the Mac's sleep, a failed turn) stopped its workers
+              without a word to any later reply. Each row now keeps what its worker came to (its
+              answer and where its copy is, or why it didn't finish), the reply waits a moment for
+              them to say so before it's saved, and hand_off's rows are sent back to a harness
+              that starts a session over (a Retry, after sleep, another model).
+            - The pause that gathers workers ending together let go of the reply: sleep then
+              stopped it as streaming, and Stop in the pause still started a turn with what you'd
+              sent. It stays held through the pause, and checks for Stop and sleep after it.
+            - A worker's copy with commits was kept for good: git keeps a branch with commits found
+              nowhere else, and `git cherry-pick` brings them over as new ones. Once the parent's
+              done, the copy goes and its branch stays (`keepBranchOnly`).
+            - A refused call's ID could go to the next call with the same input: it's forgotten
+              on refusal.
+            - A worker at work could search when its parent couldn't: `HarnessWork.noWeb` turns off
+              Claude Code's WebSearch and WebFetch and Codex's search for it.
+            - The answer offered `git merge`, which would bring the parent's uncommitted changes
+              copied in first: only `cherry-pick` now. A worker let go after Stop says where its
+              copy is.
+            - Tests that didn't check what their names said (a stopped worker's run ending, what
+              a later turn counts as spent, a removed copy leaving the chat).
+            - **Noted, not fixed:** a later held turn that fails stops workers still running
+              (their rows say so); the UI shows a worker's answer without where its copy is.
           - **Not yet:** a real Claude Code or Codex run (checked with scripted harnesses and
             Mock); a worker's copy set up (`node_modules`); merging a worker's commits for you.
         - **Fix it** (15.7, `core/folders/check-logs.ts`, `folders.fixItMessage`): a button, as

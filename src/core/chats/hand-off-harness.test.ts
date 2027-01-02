@@ -7,7 +7,7 @@ import type { Chat, ChatWorktree, Message, ModelRef, ToolPart } from '@shared/ty
 import { PROMPTS } from '../ai/prompts'
 import type { ProviderRegistry } from '../ai/models/registry'
 import { ClaudeCodeModel, type RunClaude } from '../ai/harness/claude-code/model'
-import type { HarnessWork } from '../ai/harness/work'
+import type { HarnessWeb, HarnessWork } from '../ai/harness/work'
 import { Approvals } from '../ai/tools/approval'
 import { HandOffGate } from '../ai/tools/hand-off'
 import { z } from 'zod'
@@ -101,7 +101,7 @@ const copyOf = (id: string): ChatWorktree => ({
 function setup(
   keysChat: MockLanguageModelV4,
   runClaude: RunClaude,
-  options: { caps?: Partial<HandOffCaps>; git?: boolean; unchanged?: boolean } = {},
+  options: { caps?: Partial<HandOffCaps>; git?: boolean; unchanged?: boolean; search?: boolean } = {},
 ) {
   const store = new SqliteChatStore(':memory:')
   const settings = new SettingsStore(null)
@@ -127,8 +127,14 @@ function setup(
   )
   const claudeModel = new ClaudeCodeModel('sonnet', runClaude)
   const providers = {
-    languageModel: (ref: ModelRef, _label?: unknown, work?: HarnessWork) =>
-      ref.providerId === 'claude-code' ? (work ? claudeModel.withWork(work) : claudeModel) : keysChat,
+    languageModel: (ref: ModelRef, _label?: unknown, work?: HarnessWork, web?: HarnessWeb) =>
+      ref.providerId === 'claude-code'
+        ? work
+          ? claudeModel.withWork(work)
+          : web
+            ? claudeModel.withWeb(web)
+            : claudeModel
+        : keysChat,
     models: () => [
       { ...keys, name: 'Test', price: { input: 3, output: 15 }, limits: { context: 100_000, output: 4000 } },
       { ...claude, name: 'Sonnet', limits: { context: 200_000, output: 32_000 } },
@@ -142,7 +148,8 @@ function setup(
     holdsToSchema: () => true,
     counting: () => ({ chatSize: false, exact: false }),
     countTokens: async () => null,
-    webSearch: () => null,
+    // Search on your keys, with nothing behind it: only so a worker may search too.
+    webSearch: () => (options.search ? { tools: {} } : null),
   } as unknown as ProviderRegistry
   // Worktrees that copy without git: a copy of the parent's worktree or of the folder.
   const copies: { from: 'tree' | 'folder'; chatId: string }[] = []
@@ -243,6 +250,37 @@ describe('hand_off to Claude Code or Codex', () => {
     ])
     expect(rows[0]!.subagent).toMatchObject({ model: 'Claude Code · Sonnet', state: 'completed' })
     expect(textOf(parent.doStreamCalls[0]!.prompt, 'system')).not.toContain(PROMPTS.worker)
+  })
+
+  it('asks in the parent for a worker on Claude Code with no folder, which reads pages in plain chat', async () => {
+    const parent = keysModel((results) =>
+      results === 0
+        ? [call('hand_off', { task: 'Read it', brief: 'Read example.com.', model: 'Claude Code' }, 'h1')]
+        : say('Read.'),
+    )
+    const run: RunClaude = (input) => ({
+      messages: (async function* () {
+        const answer = await input.web!.approve(
+          { toolCallId: 'f1', toolName: 'WebFetch', input: { url: 'https://example.com', prompt: 'Read' } },
+          new AbortController().signal,
+        )
+        yield* turn(answer.allow ? 'It says hello.' : 'Couldn’t read it.')
+        yield result
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+    })
+    const { store, service, approvals, unseen, settings } = setup(parent, run, { search: true })
+    settings.update({ webSearch: true })
+    const chat = await store.createChat(keys)
+    await service.send(chat.id, 'Read example.com with Claude Code', [])
+    await vi.waitFor(() => expect(approvals.waitingIn(chat.id)).toBe(true), { timeout: 5000 })
+    expect(await approvals.answer(chat.id, 'h1~f1', { allow: 'once' })).toBe(true)
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce(), { timeout: 5000 })
+    const sent = parent.doStreamCalls.at(-1)!.prompt.flatMap((m) => (m.role === 'tool' ? m.content : [])) as {
+      output: { value: string }
+    }[]
+    expect(sent[0]!.output.value).toBe('It says hello.')
   })
 
   it('goes no wider than the parent: Plan stays Plan, and outside git it works in the folder asking first', async () => {
@@ -386,7 +424,8 @@ describe('hand_off from a parent on Claude Code', () => {
 
     // The next turn carried on its session, with the answer as a message from pockagent.
     expect(parent.turns).toHaveLength(2)
-    expect(parent.turns[1]).toMatchObject({ session: 'parent-session' })
+    // …counting only what it spends itself: the first turn's 1¢ went before.
+    expect(parent.turns[1]).toMatchObject({ session: 'parent-session', spentBefore: 0.01 })
     expect(parent.turns[1]!.heard).toContain(
       '(From pockagent, not the user: answers from the workers you handed off to.)',
     )
@@ -397,7 +436,8 @@ describe('hand_off from a parent on Claude Code', () => {
     expect(text).toContain('Started them.')
     expect(text).toContain('Heard:')
     const row = toolParts(reply).find((r) => r.toolCallId === 'toolu_0')!
-    expect(String(row.output)).toMatch(/^Started a worker on Test for “Count files”/)
+    // The call said it had started; the row keeps what the worker came to, for a later reply.
+    expect(String(row.output)).toBe('The worker for “Count files” answered:\n\nCount files is done')
     expect(row.summary).toBe('Hand off: Count files')
     expect(row.subagent).toMatchObject({ background: true, state: 'completed' })
     expect((await store.listMessages(chat.id)).filter((m) => m.role === 'assistant')).toHaveLength(1)
@@ -431,6 +471,22 @@ describe('hand_off from a parent on Claude Code', () => {
     expect(parent.turns.length).toBeLessThanOrEqual(3)
   })
 
+  it('waits a moment after one answers, so workers ending together come as one turn', async () => {
+    const workers = heldWorkers()
+    const parent = harnessParent(['A', 'B'])
+    const { store, service, unseen } = setup(workers.model, parent.run)
+    const chat = await store.createChat(claude, { folder: '/dev/app', worksInFolder: true })
+    void service.send(chat.id, 'Do both', [])
+    await vi.waitFor(() => expect(workers.started().sort()).toEqual(['A', 'B']), { timeout: 5000 })
+    await workers.release('A')
+    await new Promise((r) => setTimeout(r, 200))
+    await workers.release('B')
+    await vi.waitFor(() => expect(unseen).toHaveBeenCalledOnce(), { timeout: 5000 })
+    expect(parent.turns).toHaveLength(2)
+    expect(parent.turns[1]!.heard).toContain('“A” answered')
+    expect(parent.turns[1]!.heard).toContain('“B” answered')
+  })
+
   it('stops its workers when you stop the reply, and starts no next turn', async () => {
     const workers = heldWorkers()
     const parent = harnessParent(['Slow'])
@@ -445,10 +501,53 @@ describe('hand_off from a parent on Claude Code', () => {
     await sending
     await vi.waitFor(() => expect(service.status(chat.id)?.type).not.toBe('replying'), { timeout: 5000 })
     expect(parent.turns).toHaveLength(1)
-    const worker = (await store.listChats()).find((c) => c.handOff === 'toolu_0')
+    const worker = (await store.listChats()).find((c) => c.handOff === 'toolu_0')!
     const row = toolParts(await lastReply(store, chat.id)).find((r) => r.toolCallId === 'toolu_0')!
     expect(row.subagent?.state).toBe('stopped')
-    expect(worker).toBeDefined()
+    // The worker's own run ended too, and its row says so for a later reply.
+    expect(service.isRunning(worker.id)).toBe(false)
+    expect(String(row.output)).toMatch(/^The worker for “Slow” (answered|didn’t finish)/)
+  })
+
+  it('keeps on each row what its worker came to when the Mac sleeps during the parent’s own turn', async () => {
+    const workers = heldWorkers()
+    let turns = 0
+    const run: RunClaude = (input) => ({
+      messages: (async function* () {
+        turns++
+        const work = input.work!
+        yield { type: 'system', subtype: 'init', session_id: 'parent-session' } as unknown as SDKMessage
+        if (turns > 1) {
+          yield* turn('Carried on.')
+          yield result
+          return
+        }
+        const args = { task: 'Slow', brief: 'Do Slow.' }
+        yield ourCall('toolu_0', 'hand_off', args)
+        const said = await work
+          .tools!.find((t) => t.name === 'hand_off')!
+          .execute(args, {
+            signal: input.abortSignal!,
+            reply: work.reply,
+            toolCallId: 'toolu_0',
+          })
+        yield ourResult('toolu_0', String(said))
+        yield* turn('Working on the rest meanwhile.')
+        // Its own turn goes on, on the network, till the Mac's sleep stops it.
+        await new Promise((resolve) => input.abortSignal!.addEventListener('abort', resolve, { once: true }))
+        throw new Error('aborted')
+      })(),
+      effort: Promise.resolve(undefined),
+      denied: new Set(),
+    })
+    const { store, service } = setup(workers.model, run)
+    const chat = await store.createChat(claude, { folder: '/dev/app', worksInFolder: true })
+    void service.send(chat.id, 'Go', [])
+    await vi.waitFor(() => expect(workers.started()).toEqual(['Slow']), { timeout: 5000 })
+    await service.sleep()
+    await vi.waitFor(() => expect(service.isRunning(chat.id)).toBe(false), { timeout: 5000 })
+    const row = toolParts(await lastReply(store, chat.id)).find((r) => r.toolCallId === 'toolu_0')!
+    expect(String(row.output)).toMatch(/^The worker for “Slow” answered:\n\nThe Mac went to sleep/)
   })
 
   it('waits while the Mac sleeps: its workers stop, and the next turn starts only once it wakes', async () => {
@@ -506,5 +605,7 @@ describe('hand_off from a parent on Claude Code', () => {
       output: { value: string }
     }[]
     expect(sent.map((s) => s.output.value)).toEqual(['Done.', 'Done.'])
+    const workers = (await store.listChats()).filter((c) => c.handOff)
+    expect(workers.map((w) => w.worktree)).toEqual([null, null])
   })
 })

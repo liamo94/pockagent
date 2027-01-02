@@ -126,7 +126,7 @@ export class WorktreeTidy {
     const look = await lookOf(tree)
     const last = this.keptLook.get(tree.top)
     if (tree.kept?.length && last?.look === look && this.now() - last.at < KEPT_AGAIN_MS) return 'kept'
-    const answer = await this.judge(tree)
+    const answer = keepBranchOnly(chat, await this.judge(tree))
     if (!answer.removable) {
       if (!sameKept(tree.kept, answer.kept)) await this.save(chat.id, tree, (now) => ({ ...now, kept: answer.kept }))
       this.keptLook.set(tree.top, { look, at: this.now() })
@@ -296,6 +296,16 @@ async function lookOf(tree: ChatWorktree): Promise<string> {
  * When `chat` was marked done, or null. A worker (hand_off) is never marked done itself: it's done
  * when its parent is, and its copy goes then.
  */
+/**
+ * A worker's copy (hand_off) kept only for its commits goes anyway, its branch staying: its answer
+ * named the branch for the parent to bring them in, whose `git cherry-pick` makes new commits, so
+ * git would keep every copy that changed anything for good. Nothing is lost: the commits stay.
+ */
+function keepBranchOnly(chat: Chat, answer: Settled): Settled {
+  if (!chat.handOff || answer.removable || !answer.kept.every((k) => k.kind === 'commits')) return answer
+  return { ...answer, removable: true, branchDeletable: false, kept: [] }
+}
+
 function doneWhen(chat: Chat | null | undefined, chats: Chat[]): number | null {
   if (!chat) return null
   if (!chat.handOff) return chat.archivedAt

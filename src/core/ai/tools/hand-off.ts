@@ -230,14 +230,22 @@ export class HandOffInbox {
   private readonly running = new Map<string, string>()
   private ready: string[] = []
   private readonly pokes = new Set<() => void>()
+  private readonly jobs = new Set<Promise<void>>()
 
-  constructor(readonly signal: AbortSignal) {}
+  /**
+   * `signal` stops its workers. `onSettled` hears what each came to, as the model will: the row
+   * keeps it, so a reply that doesn't carry on this session (a Retry, after sleep) still knows.
+   */
+  constructor(
+    readonly signal: AbortSignal,
+    private readonly onSettled?: (toolCallId: string, said: string) => void,
+  ) {}
 
   /** `job` is the worker's run, to the answer the model hears (answerOf), or why it failed. */
   add(toolCallId: string, task: string, job: Promise<unknown>): void {
     this.running.set(toolCallId, task)
     const named = `“${oneLine(task) || 'a task'}”`
-    void job
+    const settled = job
       .then(
         (answer) =>
           `The worker for ${named} answered:\n\n${typeof answer === 'string' ? answer : JSON.stringify(answer, null, 2)}`,
@@ -247,8 +255,21 @@ export class HandOffInbox {
       .then((said) => {
         this.running.delete(toolCallId)
         this.ready.push(said)
+        this.onSettled?.(toolCallId, said)
         this.poke()
       })
+      .finally(() => this.jobs.delete(settled))
+    this.jobs.add(settled)
+  }
+
+  /** Once every worker has ended and said so, or after `ms` at most: a stopped one saves first. */
+  async ended(ms: number): Promise<void> {
+    let timer: ReturnType<typeof setTimeout> | undefined
+    await Promise.race([
+      Promise.allSettled([...this.jobs]),
+      new Promise<void>((resolve) => (timer = setTimeout(resolve, ms))),
+    ])
+    clearTimeout(timer)
   }
 
   /** How many still run (or wait their turn). */
