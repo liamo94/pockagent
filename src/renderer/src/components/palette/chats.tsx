@@ -34,8 +34,9 @@ import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { RunningTime } from '../RunningTime'
 import { locale } from '@shared/locale'
-import { subagentModelName, unlisted, type RunningWorker } from '@shared/hand-offs'
+import { isWorker, subagentModelName, unlisted, type RunningWorker } from '@shared/hand-offs'
 import { formatCost, totalUsage } from '@shared/usage-display'
+import { formatTokens } from '@shared/format'
 import { chatWait } from '@shared/waiting'
 import { Button } from '@/components/ui/button'
 
@@ -301,14 +302,20 @@ export function RunningPage({ query, close }: PageProps) {
   const merges = useStore((s) => s.merges)
   const carryOns = useStore((s) => s.carryOns)
   const openChat = useStore((s) => s.openChat)
-  const [workers, setWorkers] = useState<RunningWorker[]>([])
+  // Nothing until the workers have come, so the highlight starts on the first of them.
+  const [workers, setWorkers] = useState<RunningWorker[] | null>(null)
+  // Stop pressed, by row, till the worker goes: a Stop that reached nothing can be pressed again.
+  const [stopping, setStopping] = useState<ReadonlySet<string>>(new Set())
   useEffect(() => {
     let gone = false
-    const load = (): void =>
+    const load = (): void => {
+      // Not while the window is hidden: nobody's looking.
+      if (document.hidden) return
       void api.messages.runningWorkers().then(
         (list) => gone || setWorkers(list),
-        () => {},
+        () => gone || setWorkers((was) => was ?? []),
       )
+    }
     load()
     const timer = setInterval(load, WORKERS_EVERY_MS)
     return () => {
@@ -317,13 +324,34 @@ export function RunningPage({ query, close }: PageProps) {
     }
   }, [])
   const titles = new Map(chats.map((c) => [c.id, c.title]))
-  const stop = (w: RunningWorker): void => reportErrors(api.messages.stopSubagent(w.chatId, w.toolCallId))
+  const keyOf = (w: RunningWorker): string => `worker:${w.chatId}:${w.toolCallId}`
+  const stop = (w: RunningWorker): void => {
+    const key = keyOf(w)
+    if (!w.subagent.stoppable || stopping.has(key)) return
+    setStopping((was) => new Set(was).add(key))
+    const again = (): void =>
+      setStopping((was) => {
+        const next = new Set(was)
+        next.delete(key)
+        return next
+      })
+    reportErrors(
+      api.messages.stopSubagent(w.chatId, w.toolCallId).then(
+        (stopped) => stopped || again(),
+        (error: unknown) => {
+          again()
+          throw error
+        },
+      ),
+    )
+  }
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent): void => {
       if (e.key !== 'Backspace' || !e.metaKey || e.altKey || e.shiftKey || query.trim()) return
       const value = document.querySelector('[cmdk-item][data-selected="true"]')?.getAttribute('data-value') ?? ''
-      const worker = workers.find((w) => value === `worker:${w.chatId}:${w.toolCallId}`)
-      if (!worker?.subagent.stoppable) return
+      const worker = workers?.find((w) => value === keyOf(w))
+      // Any worker's row takes the key, so one that can't stop yet doesn't leave the page.
+      if (!worker) return
       e.preventDefault()
       e.stopPropagation()
       stop(worker)
@@ -331,6 +359,7 @@ export function RunningPage({ query, close }: PageProps) {
     window.addEventListener('keydown', onKeyDown, true)
     return () => window.removeEventListener('keydown', onKeyDown, true)
   })
+  if (workers === null) return null
   const shownWorkers = fuzzySort(workers, query, (w) => `${w.task} ${titles.get(w.chatId) ?? ''}`)
   const running = fuzzySort(
     chats.filter((c) => isBusy(statuses[c.id])),
@@ -338,7 +367,7 @@ export function RunningPage({ query, close }: PageProps) {
     (c) => c.title,
   )
   const waiting = fuzzySort(
-    chats.filter((c) => !isBusy(statuses[c.id]) && chatWait(c.id, merges, carryOns)),
+    chats.filter((c) => !isWorker(c) && !isBusy(statuses[c.id]) && chatWait(c.id, merges, carryOns)),
     query,
     (c) => c.title,
   )
@@ -356,10 +385,12 @@ export function RunningPage({ query, close }: PageProps) {
         <CommandGroup heading="Workers">
           {shownWorkers.map((w) => (
             <WorkerItem
-              key={`${w.chatId}:${w.toolCallId}`}
+              key={keyOf(w)}
+              value={keyOf(w)}
               worker={w}
               chatTitle={titles.get(w.chatId)}
               query={query}
+              stopping={stopping.has(keyOf(w))}
               onSelect={() => close(() => void openChat(w.chatId))}
               onStop={() => stop(w)}
             />
@@ -376,27 +407,31 @@ const WORKER_STATE = { queued: 'Waiting its turn', running: 'Running' } as const
 
 /** A running worker's row: what it's doing and in which chat, its model, time, cost, and Stop. */
 function WorkerItem({
+  value,
   worker,
   chatTitle,
   query,
+  stopping,
   onSelect,
   onStop,
 }: {
+  value: string
   worker: RunningWorker
   chatTitle: string | undefined
   query: string
+  stopping: boolean
   onSelect: () => void
   onStop: () => void
 }) {
-  const [stopping, setStopping] = useState(false)
   const sub = worker.subagent
   const model = sub.model && subagentModelName(sub.model)
-  // A worker on your keys has a price; Claude Code's subagents only count tokens.
+  // A worker on your keys has a price; Claude Code's subagents (and a plan) only count tokens.
   const cost = sub.usage ? totalUsage([sub.usage]).cost : null
+  const spent = cost !== null ? formatCost(cost) : sub.tokens ? `${formatTokens(sub.tokens)} tokens` : null
   const state = sub.state === 'queued' ? WORKER_STATE.queued : WORKER_STATE.running
-  const meta = [model, cost !== null ? formatCost(cost) : null, state].filter(Boolean).join(' · ')
+  const meta = [model, spent, state].filter(Boolean).join(' · ')
   return (
-    <CommandItem value={`worker:${worker.chatId}:${worker.toolCallId}`} onSelect={onSelect}>
+    <CommandItem value={value} onSelect={onSelect}>
       <BotIcon />
       <div className="min-w-0 flex-1">
         <div className="truncate">
@@ -415,11 +450,15 @@ function WorkerItem({
           size="xs"
           variant="ghost"
           disabled={stopping}
-          title="Stop this worker; the reply carries on without it (⌘⌫)"
-          onPointerDown={(e) => e.stopPropagation()}
+          title="Stop this worker; the reply carries on without it"
+          // The search keeps the focus, so ↑↓ and typing still work after a click; ⌘⌫ is the key.
+          tabIndex={-1}
+          onMouseDown={(e) => {
+            e.preventDefault()
+            e.stopPropagation()
+          }}
           onClick={(e) => {
             e.stopPropagation()
-            setStopping(true)
             onStop()
           }}
         >

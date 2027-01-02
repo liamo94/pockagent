@@ -1,3 +1,4 @@
+import type { CarryOn } from './waiting'
 import { describe, expect, it } from 'vitest'
 import {
   commandContext,
@@ -261,6 +262,16 @@ describe('commandContext', () => {
     })
     expect(ctx.nextUnreadChatId).toBe('c2')
     expect(ctx.runningChats).toBe(1)
+    // The Running page's count takes in chats waiting on something outside (a timer, here).
+    const waits: CarryOn = {
+      id: 'w1',
+      chatId: 'c1',
+      askedAt: 1,
+      then: 'Check again',
+      said: 'In a minute',
+      on: { kind: 'time', at: 2 },
+    }
+    expect(commandContext({ ...base, statuses: { c3: { type: 'replying' } }, carryOns: [waits] }).runningChats).toBe(2)
   })
 
   it('names the chats Back and Forward go to, passing over deleted ones (11.9)', () => {

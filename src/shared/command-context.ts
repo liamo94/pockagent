@@ -418,7 +418,9 @@ export function commandContext(s: CommandState): CommandContext {
     ...historySteps(s),
     nextUnreadChatId: s.chats.find((c) => c.id !== s.currentChatId && s.statuses[c.id]?.type === 'unread')?.id ?? null,
     // Only chats still in the list, so the count matches the Running page's chats.
-    runningChats: s.chats.filter((c) => isBusy(s.statuses[c.id]) || chatWait(c.id, s.merges ?? [], s.carryOns)).length,
+    runningChats: s.chats.filter(
+      (c) => !c.handOff && (isBusy(s.statuses[c.id]) || chatWait(c.id, s.merges ?? [], s.carryOns)),
+    ).length,
     deletedChat: s.deletedChat,
     savedPrompts: s.prompts.length,
     providers: s.providers,

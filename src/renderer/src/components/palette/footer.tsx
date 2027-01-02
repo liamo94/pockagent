@@ -33,6 +33,8 @@ export function PaletteFooter({
   // Bookmarks… (⌘B), while nothing's typed: ⌘⌫ takes a bookmark off, and ⌥↑↓ moves a chat.
   const bookmark = page === 'bookmarks' && /^(chat|bookmark):/.test(highlighted) && !query.trim()
   const moves = bookmark && highlighted.startsWith('chat:')
+  // A worker on the Running page, while nothing's typed: ⌘⌫ stops it, as its Stop does.
+  const stops = page === 'running' && highlighted.startsWith('worker:') && !query.trim()
   // A file in Find file in folder…: ⌘↩ attaches it, ⌘Y shows it in Quick Look.
   const file = highlighted.startsWith('file:')
   return (
@@ -85,6 +87,12 @@ export function PaletteFooter({
           <>
             <Divider />
             <Hint keys="⌘⌫">Forget</Hint>
+          </>
+        )}
+        {stops && (
+          <>
+            <Divider />
+            <Hint keys="⌘⌫">Stop</Hint>
           </>
         )}
         <Divider />

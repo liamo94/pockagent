@@ -2351,4 +2351,4 @@ report-first, against T3 Code, Claude Code 2.1.352 and Codex 0.179. Nothing in t
 - **⌘K's Running page** (the rest of step 2). Running chats… became Running…: the workers running
   in any reply (hand_off's and Claude Code's subagents) with model, state, time, cost and Stop,
   then chats replying (saying what they wait on: a background command, a worker), then chats
-  waiting on a merge, another chat or a timer.
+  waiting on a merge, another chat or a timer. #658
