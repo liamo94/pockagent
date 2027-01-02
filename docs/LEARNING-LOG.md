@@ -8,6 +8,25 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-02: fan-out is the model's choice, the cap is the tool's (hand_off)
+
+- **A model can ask for several tools in one step.** Providers call it parallel tool use: one reply
+  ends with three calls, and the app decides whether to run them one after another or at once.
+  pockagent runs most in order, since a second call may depend on the first having happened, but
+  three hand-offs are independent by design, so they start together (fan-out) and the next step
+  waits for every answer (fan-in).
+- **A worker is just the loop again.** Nothing about a subagent is special to the model: it's a
+  new conversation with a different system prompt and one message, the brief. Its context is
+  empty, so what it knows is what the brief says, and all the parent gets back is its last message.
+- **Limits go in the tool, not the prompt.** A model told "start at most four" usually listens,
+  but nothing makes it. A worker is a whole loop of paid model calls, so the count lives in code
+  that queues the fifth and refuses the twenty-first, and the spending limit is checked before
+  every worker's step, not just the parent's.
+- **Delegation carries injection.** A worker that reads a web page may be told what to do by it,
+  and its answer lands in the parent. So a worker's answer counts as outside text when it read
+  some, and a worker started after the parent read some starts as having read it. Read more:
+  [agent loop](concepts/agent-loop.md), "Workers of our own".
+
 ## 2027-01-01: a subagent is a loop inside the loop
 
 - **A subagent saves the parent's context, not work.** It starts empty with only its brief, reads

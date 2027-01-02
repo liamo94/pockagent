@@ -108,6 +108,8 @@ export type NewChatSettings = Omit<ChatSettings, 'model'> & {
   task?: boolean
   /** The chat that started it (start_chat). */
   startedFrom?: string | null
+  /** A worker (hand_off): the call in its parent's reply that started it. */
+  handOff?: string | null
   /** Its own worktree, made before it (a task's copy), or `new` to make one. */
   worktree?: ChatWorktree | 'new' | null
 }

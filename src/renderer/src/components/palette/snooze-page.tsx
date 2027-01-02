@@ -6,6 +6,7 @@ import type { Chat } from '@shared/types'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { useCurrentChat, useStore } from '@/lib/store'
 import type { PageProps } from './pages'
+import { unlisted } from '@shared/hand-offs'
 
 /**
  * Snooze chat…: your snooze times (Settings → Chat), each saying when it is, and any time you type
@@ -20,7 +21,7 @@ export function SnoozePage({ query, close }: PageProps) {
   // When the page opened: the times are worked out from then.
   const [now] = useState(Date.now)
   const targets: Chat[] = (snoozing ? chats.filter((c) => snoozing.includes(c.id)) : current ? [current] : []).filter(
-    (c) => !c.temporary,
+    (c) => !unlisted(c),
   )
   if (targets.length === 0) return null
   const snooze = (until: number | null): void => close(() => useStore.getState().snoozeChats(targets, until))

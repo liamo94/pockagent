@@ -116,6 +116,7 @@ import { ShortcutRecorder } from './ShortcutRecorder'
 import { SpendingLimitRow } from './SpendingLimitRow'
 import { Mascot } from './Mascot'
 import { ProviderLogo } from './ProviderLogo'
+import { unlisted } from '@shared/hand-offs'
 
 /** Mangle, the menu bar app pockagent is modelled on, on the App Store. Links open in your browser (main/window.ts). */
 const MANGLE_URL = 'https://apps.apple.com/gb/app/mangle/id6760836195'
@@ -514,7 +515,7 @@ function BackupsRow() {
  * stay.
  */
 function DeleteAllRow() {
-  const chats = useStore((s) => s.chats).filter((c) => !c.temporary && !c.deletedAt)
+  const chats = useStore((s) => s.chats).filter((c) => !unlisted(c) && !c.deletedAt)
   if (chats.length === 0) return null
   return (
     <Row label="Delete all chats" hint="Done and bookmarked ones too, with Undo. Prompts and personas stay">

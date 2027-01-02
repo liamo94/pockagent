@@ -328,12 +328,15 @@ export function PromptModel({
   value,
   onChange,
   none = 'The chat’s model',
+  only,
 }: {
   value: ModelRef | null
   onChange: (model: ModelRef | null) => void
   none?: string
+  /** Lists only these providers' models: hand-offs' leaves out the harnesses. */
+  only?: (providerId: string) => boolean
 }) {
-  const connected = useStore((s) => s.providers).filter((p) => p.connected)
+  const connected = useStore((s) => s.providers).filter((p) => p.connected && (!only || only(p.id)))
   // Named from every model, so one you've since left out of the pickers still shows its name (7.24).
   const models = useStore((s) => s.models)
   return (

@@ -56,6 +56,7 @@ import { MAX_PDF_BYTES } from '../attachments'
 import { openInEditor } from '../editor'
 import { openIn, openInApps } from '../open-in'
 import { findCommand } from './handoff'
+import { unlisted } from '@shared/hand-offs'
 
 /** A line or column the UI sent, if it's one: a whole number from 1. */
 const lineNumber = (n: unknown): number | null => (Number.isSafeInteger(n) && (n as number) > 0 ? (n as number) : null)
@@ -188,7 +189,7 @@ export const foldersApi = ({
   const mentions = mentionSearch({
     home: homedir(),
     recent: () => recent(),
-    chats: async () => (await store.listChats()).filter((c) => !c.temporary),
+    chats: async () => (await store.listChats()).filter((c) => !unlisted(c)),
   })
 
   /** Update branch (15.8): no reply starts in a chat working in `folder` while git changes it. */

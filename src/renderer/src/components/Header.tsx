@@ -31,6 +31,7 @@ import { pinHelps } from '@shared/commands'
 import { folderName, shortPath } from '@shared/folders'
 import { projectOf } from '@shared/projects'
 import { describeTotal, totalLabel, totalUsage } from '@shared/usage-display'
+import { chatUsages } from '@shared/hand-offs'
 import { Fit, FitLevel, useBarFit, useFit } from '@/lib/bar-fit'
 import { hasAnyProvider, useCurrentChat, useCurrentMessages, useStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
@@ -131,7 +132,7 @@ function Title() {
     )
   // What the chat has cost so far, or its tokens on a plan, is in the title's tooltip. It was beside
   // the title while you hovered, but its room squeezed the folder chip, or moved it on hover (Liam).
-  const total = totalUsage(messages.map((m) => m.usage))
+  const total = totalUsage(chatUsages(messages))
   const tooltip = totalLabel(total) ? `Double-click to rename\n\n${describeTotal(total)}` : 'Double-click to rename'
   if (rename.draft !== null) {
     return <InlineEdit edit={rename} autoFocus className="min-w-20 flex-1 px-1.5 py-0.5 font-medium" />

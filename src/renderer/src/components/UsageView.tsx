@@ -6,6 +6,7 @@ import { spendingLabel } from '@shared/spending'
 import type { ModelRef, UsageEntry } from '@shared/types'
 import { chartScale, formatCost, type UsageTotal } from '@shared/usage-display'
 import {
+  chatOwner,
   costByChat,
   rangeStart,
   USAGE_RANGES,
@@ -344,7 +345,7 @@ export function UsageView() {
   const chats = useStore((s) => s.chats)
   const report = loaded?.range === range ? usageReport(loaded.entries, range) : null
   // What each chat cost (11.5), in the same range; a chat that's gone has nothing to open.
-  const byChat = report ? costByChat(report.entries, (id) => chats.some((c) => c.id === id)) : []
+  const byChat = report ? costByChat(report.entries, chatOwner(chats)) : []
   const openChat = (chatId: string): void => {
     const { setView, openChat } = useStore.getState()
     setView('chat')

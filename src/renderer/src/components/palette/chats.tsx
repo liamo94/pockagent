@@ -34,6 +34,7 @@ import type { PageProps } from './pages'
 import { usePickRank } from './picks'
 import { RunningTime } from '../RunningTime'
 import { locale } from '@shared/locale'
+import { unlisted } from '@shared/hand-offs'
 
 /** How many chats the top level shows. */
 const TOP_LEVEL_CHATS = 5
@@ -193,7 +194,7 @@ export const ChatPage = (props: PageProps) => (
 /** What can finish the filter word you're typing (`has:p` → `has:pdf`), from your models and tags. */
 function FilterSuggestions({ query, setQuery }: PageProps) {
   const chats = useStore((s) => s.chats)
-  const models = [...new Set(chats.filter((c) => !c.temporary).map((c) => c.model.modelId))]
+  const models = [...new Set(chats.filter((c) => !unlisted(c)).map((c) => c.model.modelId))]
   const tags = allTags(chats).map((t) => t.name)
   const suggestions = filterSuggestions(query, models, tags).slice(0, 8)
   if (suggestions.length === 0) return null

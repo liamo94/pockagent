@@ -131,6 +131,7 @@ import { WaitDot, WaitLine } from './ChatWait'
 import { StatusDot } from './StatusDot'
 import { TagPill } from './TagPill'
 import { RunningTime } from './RunningTime'
+import { unlisted } from '@shared/hand-offs'
 
 /** The time, a minute at a time, for the rows' "5m" and "2d": one timer however many rows there are. */
 let minute = Date.now()
@@ -1029,9 +1030,9 @@ export function Sidebar({ inDialog = false }: { inDialog?: boolean }) {
     const listed = sidebarOrder(chats)
     // The soonest back first.
     const snoozed = chats
-      .filter((c) => c.snoozedUntil !== null && !c.archivedAt && !c.temporary)
+      .filter((c) => c.snoozedUntil !== null && !c.archivedAt && !unlisted(c))
       .sort((a, b) => a.snoozedUntil! - b.snoozedUntil!)
-    const archived = chats.filter((c) => c.archivedAt && !c.temporary)
+    const archived = chats.filter((c) => c.archivedAt && !unlisted(c))
     // Date headings, keyed by the first chat under each.
     const headings = new Map(groupByDate(listed).map((g) => [g.items[0]!.id, g.label]))
     return { chats, listed, snoozed, archived, headings }

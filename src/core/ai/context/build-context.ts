@@ -662,9 +662,12 @@ function assistantMessages(message: Message, by = '', own = false): ModelMessage
  * and its answer says what they found. Nor do a harness's own calls (9.12): Claude Code keeps those
  * in its session, no other model has its tools, and harnessWork says what they changed. Ours that a
  * harness called through pockagent's MCP server do, as ours do: in plain chat there's no session to
- * keep what read_chat read, and another model should know it too.
+ * keep what read_chat read, and another model should know it too. A worker's calls (hand_off),
+ * shown under its row, don't either: the model never made them, and the worker's answer is what
+ * came back to it.
  */
-const sentBack = (part: ToolPart): boolean => !part.provider && (!part.harness || OURS_IN_HARNESS.has(part.toolName))
+const sentBack = (part: ToolPart): boolean =>
+  !part.provider && !(part.parent && !part.harness) && (!part.harness || OURS_IN_HARNESS.has(part.toolName))
 
 /** Our tools a harness can call (harnessChatTools), by the names its calls are saved with. */
 const OURS_IN_HARNESS = new Set([...CHAT_TOOLS, SEARCH_KNOWLEDGE_TOOL, MAKE_IMAGE_TOOL])

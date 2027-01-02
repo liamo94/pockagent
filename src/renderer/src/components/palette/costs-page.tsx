@@ -3,7 +3,7 @@ import { MessageSquareIcon } from 'lucide-react'
 import { fuzzySort } from '@shared/fuzzy'
 import type { UsageEntry } from '@shared/types'
 import { totalLabel } from '@shared/usage-display'
-import { costByChat, rangeStart, type ChatCost } from '@shared/usage-report'
+import { chatOwner, costByChat, rangeStart, type ChatCost } from '@shared/usage-report'
 import { CommandGroup, CommandItem } from '@/components/ui/command'
 import { api } from '@/lib/api'
 import { useStore } from '@/lib/store'
@@ -27,11 +27,7 @@ export function CostsPage({ query, close }: PageProps) {
       : c.kind === 'temporary'
         ? 'Temporary chats'
         : 'Deleted chats'
-  const rows = fuzzySort(
-    costByChat(entries, (id) => chats.some((c) => c.id === id)),
-    query,
-    name,
-  )
+  const rows = fuzzySort(costByChat(entries, chatOwner(chats)), query, name)
   if (rows.length === 0) return null
   return (
     <CommandGroup heading="This month">

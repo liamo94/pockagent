@@ -1,7 +1,7 @@
 import { sameModel } from './model-ref'
 import { providerKind } from './accounts'
 import { costOf, outputCostOf } from './pricing'
-import type { ModelRef, ProviderId, RequestLabel, UsageEntry } from './types'
+import type { Chat, ModelRef, ProviderId, RequestLabel, UsageEntry } from './types'
 import { totalUsage, type UsageTotal } from './usage-display'
 
 /**
@@ -135,14 +135,28 @@ export type ChatCost = { calls: number; total: UsageTotal } & (
 )
 
 /**
- * What each chat cost (11.5), biggest spend first (most tokens when on a plan), as the dashboard's
- * other tables. A chat that's still there (`exists`) is its own row, a temporary chat you kept
- * with the calls from before you kept it; the calls of temporary chats that are gone make one row
- * and those of deleted chats another, since there's no chat to open. Calls in temporary chats
- * before 11.5 weren't noted as such, so they count as deleted.
+ * The chat a call counts under in cost by chat: the chat itself while it's there, or for a worker
+ * (hand_off), the chat that handed off to it; null for a chat that's gone.
  */
-export function costByChat(entries: UsageEntry[], exists: (chatId: string) => boolean): ChatCost[] {
-  const keyOf = (e: UsageEntry): string => (exists(e.chatId) ? e.chatId : e.temporary ? 'temporary' : 'deleted')
+export function chatOwner(chats: Pick<Chat, 'id' | 'handOff' | 'startedFrom'>[]): (chatId: string) => string | null {
+  const byId = new Map(chats.map((c) => [c.id, c]))
+  return (chatId) => {
+    const chat = byId.get(chatId)
+    if (!chat) return null
+    if (!chat.handOff) return chat.id
+    return chat.startedFrom && byId.has(chat.startedFrom) ? chat.startedFrom : null
+  }
+}
+
+/**
+ * What each chat cost (11.5), biggest spend first (most tokens when on a plan), as the dashboard's
+ * other tables. A chat that's still there (`ownerOf`) is its own row, its workers' calls included,
+ * and a temporary chat you kept with the calls from before you kept it; the calls of temporary
+ * chats that are gone make one row and those of deleted chats another, since there's no chat to
+ * open. Calls in temporary chats before 11.5 weren't noted as such, so they count as deleted.
+ */
+export function costByChat(entries: UsageEntry[], ownerOf: (chatId: string) => string | null): ChatCost[] {
+  const keyOf = (e: UsageEntry): string => ownerOf(e.chatId) ?? (e.temporary ? 'temporary' : 'deleted')
   return groupBy(entries, keyOf, (a, b) => a === b).map(([key, group]) => {
     const sum = { calls: group.length, total: totalUsage(group.map((e) => e.usage)) }
     return key === 'temporary' || key === 'deleted' ? { kind: key, ...sum } : { kind: 'chat', chatId: key, ...sum }

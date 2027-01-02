@@ -11,6 +11,7 @@ import type { ChatStore } from '../storage/chat-store'
 import { chatAsMarkdown } from '../chats/export'
 import { cliAttachments } from './files'
 import { ReplyLines } from './reply-lines'
+import { unlisted } from '@shared/hand-offs'
 
 export interface CliDeps {
   chats: Pick<ChatService, 'send' | 'stop' | 'isRunning'>
@@ -109,7 +110,7 @@ export class CliRequests {
       }
     } else {
       const latest = (await store.listChats())
-        .filter((c) => c.deletedAt === null && !c.temporary && !c.archivedAt)
+        .filter((c) => c.deletedAt === null && !unlisted(c) && !c.archivedAt)
         .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
         .slice(0, LATEST)
       for (const c of latest)

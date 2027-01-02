@@ -1326,6 +1326,22 @@ describe('query plans', () => {
     expect(fullScans(store, plans)).toEqual([])
   })
 
+  it('deletes, restores and erases a chat with its workers without reading every chat', async () => {
+    const parent = await store.createChat(model)
+    const worker = await store.createChat(model, { startedFrom: parent.id, handOff: 'h1' })
+    const plans = await plansOf(store, async () => {
+      await store.deleteChat(parent.id)
+      await store.restoreChat(parent.id)
+      await store.purgeDeleted(-1)
+    })
+    // Finding its workers, that is: looking for chats unused long enough reads every chat anyway.
+    const finding = plans.filter(({ sql }) => sql.includes('started_from = ?'))
+    expect(finding.length).toBeGreaterThan(2)
+    expect(fullScans(store, finding)).toEqual([])
+    // The purge erased both, the worker with its parent.
+    expect(await store.getChat(worker.id)).toBeNull()
+  })
+
   it('lists chats by their newest message without reading the messages themselves', async () => {
     const chat = await store.createChat(model)
     await store.addMessage({ chatId: chat.id, role: 'user', parts: textParts('Hi') })

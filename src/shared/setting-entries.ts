@@ -159,6 +159,18 @@ export const SETTING_ENTRIES: SettingEntry[] = [
     words: ['git', 'branch', 'clean up', 'remove', 'delete', 'merged', 'mark done'],
   },
   { kind: 'jump', label: 'Tool log', section: 'Tools', words: ['history', 'ran'] },
+  {
+    kind: 'jump',
+    label: 'Hand-off model',
+    section: 'Tools',
+    words: ['hand off', 'subagent', 'worker', 'cheap model', 'delegate'],
+  },
+  {
+    kind: 'jump',
+    label: 'Workers',
+    section: 'Tools',
+    words: ['hand off', 'subagents', 'at once', 'parallel', 'caps', 'limit', 'how many'],
+  },
   { kind: 'jump', label: 'Make images', section: 'Tools', words: ['pictures', 'image model', 'draw', 'gpt image'] },
   {
     kind: 'jump',

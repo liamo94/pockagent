@@ -371,6 +371,75 @@ describe('runAgent', () => {
     ])
   })
 
+  it('runs calls of a tool that goes alongside at once, and sends every result back in the calls’ order', async () => {
+    // Each waits until it's let go, so the second only finishes first if both were started together.
+    const started: string[] = []
+    const release = new Map<string, () => void>()
+    const slow = defineTool({
+      name: 'slow',
+      description: 'Takes a while.',
+      inputSchema: z.object({ id: z.string() }),
+      needsApproval: false,
+      alongside: true,
+      execute: async ({ id }: { id: string }, context) => {
+        started.push(id)
+        await new Promise<void>((resolve) => release.set(id, resolve))
+        return { id, call: context.toolCallId }
+      },
+    })
+    const plain = defineTool({ ...addTool, execute: vi.fn(async () => ({ sum: 2 })) })
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply(
+          [
+            callTool('slow', { id: 'a' }, 'call-a'),
+            callTool('add', { a: 1, b: 1 }, 'call-add'),
+            callTool('slow', { id: 'b' }, 'call-b'),
+          ],
+          'tool-calls',
+        ),
+        reply(say('Both back.')),
+      ],
+    })
+    const { result } = run(model, [slow, plain])
+    await vi.waitFor(() => expect(started).toEqual(['a', 'b']))
+    // The plain call between them ran without waiting for the first.
+    expect(plain.execute).toHaveBeenCalledOnce()
+    release.get('b')!()
+    release.get('a')!()
+    expect((await result).steps).toBe(2)
+    const results = model.doStreamCalls[1]!.prompt.at(-1)!.content as { toolCallId: string }[]
+    expect(results.map((r) => r.toolCallId)).toEqual(['call-a', 'call-add', 'call-b'])
+  })
+
+  it('tells a tool the reply has read outside text, and lets its result count as outside text', async () => {
+    const seen: (boolean | undefined)[] = []
+    const reads = defineTool({
+      name: 'reads',
+      description: 'Brings outside text in, as a worker that read a page does.',
+      inputSchema: z.object({}),
+      needsApproval: false,
+      execute: async (_input, context) => {
+        seen.push(context.readOutside)
+        context.broughtOutside?.()
+        return 'a page said things'
+      },
+    })
+    const asks = defineTool({ ...addTool, name: 'asks', needsApproval: true })
+    const approve = vi.fn<Approver>(async () => ({ allow: true, by: 'chat' }))
+    const model = new MockLanguageModelV4({
+      doStream: [
+        reply([callTool('reads', {})], 'tool-calls'),
+        reply([callTool('reads', {}, 'call-2'), callTool('asks', { a: 1, b: 1 }, 'call-3')], 'tool-calls'),
+        reply(say('Done.')),
+      ],
+    })
+    await run(model, [reads, asks], { approve }).result
+    expect(seen).toEqual([false, true])
+    // Allowed in the chat, it asks all the same, as after a fetched page.
+    expect(approve.mock.calls[0]![0]).toMatchObject({ toolName: 'asks', afterOutside: true })
+  })
+
   it('numbers each tool call by the model call that asked for it (Review 1)', async () => {
     const model = new MockLanguageModelV4({
       doStream: [

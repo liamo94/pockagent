@@ -10,6 +10,8 @@ export class StatusTracker {
   private viewing: string | null = null
   /** Each chat's timer that clears done: a newer finish replaces it, so an old one never cuts it short. */
   private doneTimers = new Map<string, ReturnType<typeof setTimeout>>()
+  /** Workers (hand_off): their status is kept, for the runner, but no list or icon shows it. */
+  private hidden = new Set<string>()
 
   constructor(
     private isWindowVisible: () => boolean,
@@ -18,7 +20,15 @@ export class StatusTracker {
   ) {}
 
   all(): Record<string, ChatStatus> {
-    return Object.fromEntries(this.statuses)
+    return Object.fromEntries([...this.statuses].filter(([id]) => !this.hidden.has(id)))
+  }
+
+  /**
+   * Keeps a chat's status out of what lists and the menu bar show: a worker's, which its parent's
+   * reply shows instead. Its reply never counts as unseen.
+   */
+  hide(chatId: string): void {
+    this.hidden.add(chatId)
   }
 
   get(chatId: string): ChatStatus | null {
@@ -46,7 +56,7 @@ export class StatusTracker {
     if (JSON.stringify(was) === JSON.stringify(status)) return
     if (status) this.statuses.set(chatId, status)
     else this.statuses.delete(chatId)
-    this.onChange(this.all())
+    if (!this.hidden.has(chatId)) this.onChange(this.all())
   }
 
   /** What a running reply is doing now (its second line in the chat list). Ignored once it isn't replying. */
@@ -77,6 +87,10 @@ export class StatusTracker {
    * finish shows done for a few seconds; a stopped one, or a failure you can see, shows nothing.
    */
   finished(chatId: string, outcome: 'complete' | 'stopped' | 'error'): boolean {
+    if (this.hidden.has(chatId)) {
+      this.set(chatId, null)
+      return false
+    }
     if (this.isSeen(chatId) && outcome === 'complete') {
       this.set(chatId, { type: 'done', at: this.now() })
       clearTimeout(this.doneTimers.get(chatId))

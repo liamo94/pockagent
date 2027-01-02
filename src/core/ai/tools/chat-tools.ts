@@ -33,6 +33,7 @@ import {
 } from '@shared/merges'
 import { BelowError } from '../../folders/merge-watch'
 import { planNotes, planWords, type SwitchAsk, type SwitchPlan } from '../../folders/chat-switch'
+import { isWorker, unlisted } from '@shared/hand-offs'
 
 /**
  * Tools that act on pockagent itself, not the world: the model can start a chat from this one
@@ -488,7 +489,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
   const aboutChat = async (target: Chat): Promise<string> => {
     const state = await deps.chatState?.(target.id).catch(() => undefined)
     const started = (await deps.listChats())
-      .filter((c) => c.startedFrom === target.id && c.deletedAt === null)
+      .filter((c) => c.startedFrom === target.id && c.deletedAt === null && !isWorker(c))
       .toSorted((a, b) => a.createdAt - b.createdAt)
     const startedStates = await Promise.all(started.map((c) => deps.chatState?.(c.id).catch(() => undefined)))
     const lines = [
@@ -545,7 +546,7 @@ export function chatTools(chat: Chat, deps: ChatToolDeps, run: ChatToolRun = {})
       }
       const latest = await Promise.all(
         (await deps.listChats())
-          .filter((c) => !c.archivedAt && c.id !== chat.id)
+          .filter((c) => !c.archivedAt && !unlisted(c) && c.id !== chat.id)
           .toSorted((a, b) => b.lastActiveAt - a.lastActiveAt)
           .slice(0, FOUND)
           .map(async (c) => ({

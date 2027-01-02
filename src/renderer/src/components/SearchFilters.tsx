@@ -13,6 +13,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useStore } from '@/lib/store'
+import { unlisted } from '@shared/hand-offs'
 
 /** What the filter menu calls each `has:`. */
 const HAS_NAMES: Record<keyof typeof HAS_KINDS, string> = {
@@ -81,7 +82,7 @@ export function FilterMenu({
   const known = useStore((s) => s.models)
   // The models your chats are on, most recently used first, by name; the filter types the ID.
   const models = [
-    ...new Map(chats.filter((c) => !c.temporary).map((c): [string, ModelRef] => [c.model.modelId, c.model])).values(),
+    ...new Map(chats.filter((c) => !unlisted(c)).map((c): [string, ModelRef] => [c.model.modelId, c.model])).values(),
   ].slice(0, 8)
   const tags = allTags(chats).slice(0, 12)
   const picked = useRef(false)

@@ -2,6 +2,7 @@ import { folderName, shortPath } from './folders'
 import { projectOf } from './projects'
 import { allTags, colorOf, hasTag } from './tags'
 import type { Chat, Project } from './types'
+import { unlisted } from './hand-offs'
 
 /**
  * Chats by folder (8.7): the sidebar shows one project's chats, or one folder's. A project's are
@@ -63,8 +64,8 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
     latest.set(key, { at: Math.max(seen.at, at), chats: seen.chats + 1 })
   }
   for (const chat of chats) {
-    // A temporary chat is in no list, so it doesn't make a folder one to pick, or count.
-    if (!chat.folder || chat.temporary) continue
+    // A temporary chat or a worker is in no list, so it doesn't make a folder one to pick, or count.
+    if (!chat.folder || unlisted(chat)) continue
     const project = projectOf(chat.folder, projects)
     note(project ? `project:${project.id}` : `folder:${chat.folder}`, chat.lastActiveAt)
   }
@@ -96,7 +97,7 @@ export function filterChoices(chats: Chat[], projects: Project[], home: string):
     where: 'Tag',
     chats: t.chats,
   }))
-  const listed = chats.filter((c) => !c.temporary)
+  const listed = chats.filter((c) => !unlisted(c))
   const noFolder = listed.filter((c) => !c.folder).length
   const changed = listed.filter((c) => c.changedFiles).length
   const lastChoices = [

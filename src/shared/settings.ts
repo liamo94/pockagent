@@ -6,6 +6,7 @@ import { TERMINAL_IDS } from './terminals'
 import { mcpServerSchema } from './mcp'
 import { REASONING_LEVELS } from './reasoning'
 import { TOOL_GROUP_IDS } from './model-tools'
+import { HAND_OFF_CAPS } from './hand-offs'
 import { OPENAI_VOICES } from './speech'
 import { TRANSCRIBER_IDS } from './dictation'
 import { typesText } from './shortcuts'
@@ -274,6 +275,20 @@ export const settingsSchema = z
      * its branch once merged (15.3, Settings → Tools). On by default: no loose ends (Liam).
      */
     tidyWorktrees: z.boolean().default(true).catch(true),
+    /**
+     * The model a chat's workers run on (hand_off) when the model asking names none, or null for
+     * the cheap one beside the chat's model (pickSmallModel), as titles use.
+     */
+    handOffModel: modelRef.nullable().default(null).catch(null),
+    /** How many workers may run (shared/hand-offs.ts): at once in a reply, in a reply, across the app. */
+    handOffCaps: z
+      .object({
+        atOnce: z.number().int().min(1).max(20),
+        perReply: z.number().int().min(1).max(200),
+        app: z.number().int().min(1).max(50),
+      })
+      .default(HAND_OFF_CAPS)
+      .catch(HAND_OFF_CAPS),
     /**
      * Whether new chats' models may search the web with their provider's own search (9.4). Each
      * chat's Web toggle can turn it off or on for that chat.

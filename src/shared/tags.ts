@@ -1,4 +1,5 @@
 import type { Chat } from './types'
+import { unlisted } from './hand-offs'
 
 /** How long a tag's name can be. A tag is a word or a short phrase, not a note. */
 const MOST_CHARS = 40
@@ -63,7 +64,7 @@ export interface TagInfo {
 export function allTags(chats: Chat[]): TagInfo[] {
   const tags = new Map<string, TagInfo>()
   for (const chat of [...chats].sort((a, b) => b.lastActiveAt - a.lastActiveAt)) {
-    if (chat.temporary) continue
+    if (unlisted(chat)) continue
     for (const name of chat.tags) {
       const seen = tags.get(name.toLowerCase())
       if (seen) seen.chats++

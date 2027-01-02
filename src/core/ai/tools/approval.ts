@@ -129,6 +129,13 @@ export class Approvals {
     if (answer.allow === 'chat' && !alwaysAsks(found.request.toolName) && !found.request.always) {
       const { chatId, toolName, scope } = found.request
       await this.deps.allowInChat(chatId, toolName, scope)
+      // Cards the new allowance covers, waiting beside this one (hand_off's workers run at once),
+      // go ahead too: had the chat allowed it first, they would never have asked.
+      for (const other of [...this.waiting.values()]) {
+        const r = other.request
+        const covered = r.chatId === chatId && r.toolName === toolName && r.scope === scope
+        if (other !== found && covered && !r.afterOutside && !r.always) other.settle({ allow: true, by: 'chat' })
+      }
     }
     found.settle({ allow: true, by: 'asked' })
     return true

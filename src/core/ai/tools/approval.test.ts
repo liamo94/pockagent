@@ -53,6 +53,23 @@ describe('Approvals (9.1)', () => {
     expect(waiting).toHaveBeenCalledOnce()
   })
 
+  it('lets Allow in this chat settle the cards it covers, but not one asked after outside text', async () => {
+    const { approvals, waiting } = setup()
+    const signal = new AbortController().signal
+    const first = approvals.approve(request('w1'), signal)
+    const second = approvals.approve(request('w2'), signal)
+    const other = approvals.approve(request('w3', 'run_command'), signal)
+    const outside = approvals.approve({ ...request('w4'), afterOutside: true }, signal)
+    await vi.waitFor(() => expect(waiting).toHaveBeenCalledTimes(4))
+    await approvals.answer('chat', 'w1', { allow: 'chat' })
+    expect(await first).toEqual({ allow: true, by: 'asked' })
+    expect(await second).toEqual({ allow: true, by: 'chat' })
+    await approvals.answer('chat', 'w3', { deny: true })
+    await approvals.answer('chat', 'w4', { deny: true })
+    expect(await other).toEqual({ allow: false })
+    expect(await outside).toEqual({ allow: false })
+  })
+
   it('denies with your reason, and an answer to a call that isn’t waiting does nothing', async () => {
     const { approvals, waiting } = setup()
     const asked = approvals.approve(request(), new AbortController().signal)

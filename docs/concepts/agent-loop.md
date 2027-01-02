@@ -32,7 +32,9 @@ Each step:
    nothing at all arriving, as a dropped connection; tools run between calls, so a long tool or
    a card waiting for you never counts. See [streaming](streaming.md#when-the-connection-goes-quiet).
 3. If the model asked for tools, `runTool` checks for approval, runs each one, and records the
-   result. Then the loop goes round again.
+   result. Then the loop goes round again. They run one after another, in the order asked, but for
+   a tool marked `alongside` (`hand_off`, below): its calls start without waiting, and the loop
+   waits for all of them before sending every result back, in the calls' order.
 4. `maxSteps` (20 by default) stops a confused model from looping forever. In the app it asks
    first (9.5): the reply pauses, "It's used 20 steps. Keep going, or stop here?", and goes on for
    20 more or ends with what it has. A background task (9.14), which nobody is watching, gets 50,
@@ -186,8 +188,41 @@ context; only its answer comes back. It usually runs in the background, and the 
 until it ends. pockagent folds the subagent's calls under the call that started it, with its model,
 time and a line on what it's doing, so you can see which loop did what ([harnesses](harnesses.md)).
 
+### Workers of our own (hand_off)
+
+A chat on an API key gets the same idea as a tool pockagent serves: `hand_off`
+(`core/ai/tools/hand-off.ts`, and `runWorker` in `core/chats/chat-runner.ts`). The model writes a
+brief, and may name a model (a cheap one by default, Settings → Tools) and a shape for the answer.
+A worker is a **fresh agent loop**: `runAgent` again, with a system prompt that says it's a worker
+and one user message, the brief. It knows nothing the parent knew unless the brief says so, which
+is the point: the pages it reads and the calls it makes fill its own context, and only its last
+message comes back, as the hand_off call's result.
+
+- **Fan-out and fan-in in one step.** A model can ask for several tools in one step. hand_off is
+  `alongside`, so three hand_off calls start three workers at once (fan-out), and the parent's
+  next step waits for all three answers (fan-in). Every other tool still runs one after another,
+  since a second call may depend on the first having happened.
+- **A tree, one level deep.** Each worker is a real chat, hidden from the list and search, whose
+  `startedFrom` is the parent and whose `handOff` is the call that started it. Its calls are shown
+  in the parent's reply too, folded under the call (`ToolPart.parent`), as Claude Code's subagents
+  are, but never sent back to the parent's model: only the answer is. A worker doesn't get
+  hand_off, so the tree is one level deep.
+- **Never wider than its parent.** A worker gets the parent's tools and nothing else (less, in
+  fact: no pictures, and none of the chat tools that act on your chats), under the parent's mode.
+  Its cards show in the parent, since that's where you are. If the parent's reply had read outside
+  text, the worker starts as having read it, so it asks where the parent would; if the worker
+  reads some, its answer counts as outside text in the parent. A worker is a way to split work,
+  never a way round a rule.
+- **Why caps.** The model decides how many workers to start, and each one is a whole loop of
+  model calls, so one step could start fifty and spend for fifty. So a reply runs 4 at once and
+  queues the rest (queued, not refused, so the model doesn't have to retry), starts at most 20,
+  and 8 run across the app (`HandOffGate`). The spending limit is checked before a worker starts,
+  again when it gets its turn, and before each of its steps. Limits belong in the tool, not the
+  prompt: a model told "at most four" will usually listen, but a tool that counts always does.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth
-understanding, and because approvals need to pause in the middle of it. If it starts to need more
-than we want to maintain (parallel tool calls, retries), switching to the SDK's loop is an option.
+understanding, and because approvals need to pause in the middle of it. It runs only hand_off's
+calls side by side (above); if it starts to need more than we want to maintain (running every
+call at once, retries), switching to the SDK's loop is an option.
