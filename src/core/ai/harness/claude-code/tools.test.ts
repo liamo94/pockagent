@@ -7,6 +7,10 @@ describe('Claude Code’s tools as pockagent shows them (9.12)', () => {
     expect(describeClaudeTool('Edit', { file_path: '/dev/app/src/a.ts' }, folder)).toBe('Edit src/a.ts')
     expect(describeClaudeTool('Read', { file_path: '/etc/hosts' }, folder)).toBe('Read /etc/hosts')
     expect(describeClaudeTool('Bash', { command: 'pnpm test\necho done' }, folder)).toBe('Run `pnpm test…`')
+    // Ours, as its row reads in a chat on your keys.
+    expect(describeClaudeTool('hand_off', { task: 'Count files', brief: 'Count them.' }, folder)).toBe(
+      'Hand off: Count files',
+    )
     expect(describeClaudeTool('WebFetch', { url: 'https://example.com/docs' }, folder)).toBe('Read example.com/docs')
     expect(describeClaudeTool('mcp__github__create_issue', {}, folder)).toBe('Use create_issue from github')
   })

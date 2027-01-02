@@ -305,6 +305,16 @@ describe('Codex’s thread settings (Review 3)', () => {
         hooks: state,
       }) as Config & { config: { hooks?: unknown } }
       expect(fixingHooked.config.hooks).toBeUndefined()
+      // A worker (hand_off): no subagents of its own, and no search when its parent had none.
+      const worker = threadSettings(trusted, 'SYS', { ...work, noSubagents: true, noWeb: true }, undefined, {
+        ...ours,
+        makesImages: false,
+      }) as Config & { config: { web_search?: string } }
+      expect(worker.config).toEqual({
+        features: { multi_agent: false },
+        mcp_servers: { pockagent: entry },
+        web_search: 'disabled',
+      })
     } finally {
       rmSync(folder, { recursive: true, force: true })
     }

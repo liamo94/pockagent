@@ -106,6 +106,49 @@ describe('tidying a done chat’s worktree', () => {
     expect(existsSync(tree.top)).toBe(true)
   })
 
+  it('tidies a worker’s copy (hand_off) once its parent is done, never before', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    const worker = { ...chatWith(tree, null), handOff: 'h1', startedFrom: 'parent' } as Chat
+    const parent = { id: 'parent', title: 'Parent', archivedAt: null } as unknown as Chat
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+    parent.archivedAt = NOW - UNDO_GRACE_MS - 1
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+  })
+
+  it('removes a worker’s copy kept only for its commits, leaving its branch to bring them in from', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    writeFileSync(join(tree.top, 'a.txt'), 'two\n')
+    git(tree.top, 'commit', '-qam', 'Worker: two')
+    const parent = { id: 'parent', title: 'Parent', archivedAt: NOW - UNDO_GRACE_MS - 1 } as unknown as Chat
+    const worker = { ...chatWith(tree, null), handOff: 'h1', startedFrom: 'parent' } as Chat
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(false)
+    expect(branches(repo)).toContain(tree.branch)
+    // A chat's own worktree with commits found nowhere else stays.
+    const own = await worktrees.create(repo, 'bcdef123-0000')
+    writeFileSync(join(own.top, 'b.txt'), 'b\n')
+    git(own.top, 'add', 'b.txt')
+    git(own.top, 'commit', '-qm', 'Mine')
+    await tidyOf(worktrees, [chatWith(own)]).tidy.run()
+    expect(existsSync(own.top)).toBe(true)
+  })
+
+  it('keeps a worker’s copy whose commits are on a detached HEAD, where removing it would lose them', async () => {
+    const { repo, worktrees } = place()
+    const tree = await worktrees.create(repo, 'abcdef12-0000')
+    git(tree.top, 'checkout', '-q', '--detach')
+    writeFileSync(join(tree.top, 'a.txt'), 'two\n')
+    git(tree.top, 'commit', '-qam', 'Detached')
+    const parent = { id: 'parent', title: 'Parent', archivedAt: NOW - UNDO_GRACE_MS - 1 } as unknown as Chat
+    const worker = { ...chatWith(tree, null), handOff: 'h1', startedFrom: 'parent' } as Chat
+    await tidyOf(worktrees, [parent, worker]).tidy.run()
+    expect(existsSync(tree.top)).toBe(true)
+  })
+
   it('keeps one with changes, saying why, and lets Remove take it', async () => {
     const { repo, worktrees } = place()
     const tree = await worktrees.create(repo, 'abcdef12-0000')

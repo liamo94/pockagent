@@ -319,7 +319,7 @@ export function threadSettings(
             ? 'danger-full-access'
             : 'workspace-write',
     ...(instructions.length && { developerInstructions: instructions.join('\n\n') }),
-    ...((!trusted || work.editsOnly || ours) && {
+    ...((!trusted || work.editsOnly || ours || work.noSubagents || work.noWeb) && {
       config: {
         ...(!trusted && { projects: Object.fromEntries(untrusted) }),
         // Only editing files (15.9 review): none of its own tools that would run unasked, nor your
@@ -333,14 +333,18 @@ export function threadSettings(
             }
           : {
               // Pictures come from ours, kept with the reply, rather than its own, which no row shows.
-              ...((ours?.makesImages || ours?.hooks) && {
+              // A worker (hand_off) starts no subagents of its own: one level deep.
+              ...((ours?.makesImages || ours?.hooks || work.noSubagents) && {
                 features: {
-                  ...(ours.makesImages && { image_generation: false }),
-                  ...(ours.hooks && { hooks: true }),
+                  ...(ours?.makesImages && { image_generation: false }),
+                  ...(ours?.hooks && { hooks: true }),
+                  ...(work.noSubagents && { multi_agent: false }),
                 },
               }),
               ...(ours?.hooks && { hooks: { ...SECRET_HOOKS, state: ours.hooks } }),
               ...(ours && { mcp_servers: our }),
+              // A worker whose parent couldn't search doesn't either.
+              ...(work.noWeb && { web_search: 'disabled' }),
             }),
       },
     }),

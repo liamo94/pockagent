@@ -124,9 +124,11 @@ export async function serveOurTools(
     const asked = await options.ask({ tool, input, callId }, stopped)
     if (!asked.allow) return failed(asked.message)
     try {
+      // Codex's own ID for the call is its row's, which hand_off's worker reports on.
       const output = await tool.execute(asked.input ?? input, {
         signal: stopped,
         ...(options.reply && { reply: options.reply }),
+        ...(typeof meta?.callId === 'string' && { toolCallId: callId }),
       })
       return { content: [{ type: 'text', text: typeof output === 'string' ? output : JSON.stringify(output) }] }
     } catch (error) {

@@ -162,48 +162,82 @@ export function ToolSettings({ settings, update }: { settings: Settings; update:
  * of them unless you pick. With none, it says which keys bring one; models get the tool only then.
  */
 /** The choices for each cap on workers: at once in a reply, in a reply in all, at once across the app. */
-const CAP_CHOICES: Record<keyof HandOffCaps, { choices: number[]; words: (n: number) => string }> = {
+const CAP_CHOICES: Record<
+  Exclude<keyof HandOffCaps, 'harness'>,
+  { choices: number[]; words: (n: number) => string }
+> = {
   atOnce: { choices: [1, 2, 3, 4, 6, 8], words: (n) => `${n} at once` },
   perReply: { choices: [5, 10, 20, 50], words: (n) => `${n} a reply` },
   app: { choices: [2, 4, 8, 12, 16], words: (n) => `${n} in all` },
 }
 
+/** Of a reply's workers at once, how many may be Claude Code or Codex. */
+const HARNESS_CHOICES = [1, 2, 3, 4]
+
 /**
  * The caps on workers (agreed with Liam, 1 January 2027), in one place: past the first and last,
- * more wait their turn; past the middle, the model is told to do the rest itself.
+ * more wait their turn; past the middle, the model is told to do the rest itself. Below them, how
+ * many of those at once may be Claude Code or Codex, which wait their turn too.
  */
 function HandOffCapsRow({ caps, update }: { caps: HandOffCaps; update: (patch: Partial<Settings>) => void }) {
+  const harnessShown = HARNESS_CHOICES.includes(caps.harness)
+    ? HARNESS_CHOICES
+    : [...HARNESS_CHOICES, caps.harness].sort((a, b) => a - b)
   return (
-    <Row
-      label="Workers"
-      hint="How many of a chat’s workers run at once, how many one reply may start, and how many run across the app. More wait their turn"
-    >
-      <div className="flex gap-1">
-        {(Object.keys(CAP_CHOICES) as (keyof HandOffCaps)[]).map((key) => {
-          const { choices, words } = CAP_CHOICES[key]
-          const shown = choices.includes(caps[key]) ? choices : [...choices, caps[key]].sort((a, b) => a - b)
-          return (
-            <DropdownMenu key={key}>
-              <DropdownMenuTrigger asChild>
-                <MenuButton>{words(caps[key])}</MenuButton>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end">
-                <DropdownMenuRadioGroup
-                  value={String(caps[key])}
-                  onValueChange={(n) => update({ handOffCaps: { ...caps, [key]: Number(n) } })}
-                >
-                  {shown.map((n) => (
-                    <DropdownMenuRadioItem key={n} value={String(n)}>
-                      {words(n)}
-                    </DropdownMenuRadioItem>
-                  ))}
-                </DropdownMenuRadioGroup>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )
-        })}
-      </div>
-    </Row>
+    <>
+      <Row
+        label="Workers"
+        hint="How many of a chat’s workers run at once, how many one reply may start, and how many run across the app. More wait their turn"
+      >
+        <div className="flex gap-1">
+          {(Object.keys(CAP_CHOICES) as (keyof typeof CAP_CHOICES)[]).map((key) => {
+            const { choices, words } = CAP_CHOICES[key]
+            const shown = choices.includes(caps[key]) ? choices : [...choices, caps[key]].sort((a, b) => a - b)
+            return (
+              <DropdownMenu key={key}>
+                <DropdownMenuTrigger asChild>
+                  <MenuButton>{words(caps[key])}</MenuButton>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuRadioGroup
+                    value={String(caps[key])}
+                    onValueChange={(n) => update({ handOffCaps: { ...caps, [key]: Number(n) } })}
+                  >
+                    {shown.map((n) => (
+                      <DropdownMenuRadioItem key={n} value={String(n)}>
+                        {words(n)}
+                      </DropdownMenuRadioItem>
+                    ))}
+                  </DropdownMenuRadioGroup>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )
+          })}
+        </div>
+      </Row>
+      <Row
+        label="Claude Code or Codex workers"
+        hint="How many of a reply’s workers at once may run on Claude Code or Codex. Each is a program of its own, working in a copy of the folder. More wait their turn"
+      >
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <MenuButton>{caps.harness} at once</MenuButton>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup
+              value={String(caps.harness)}
+              onValueChange={(n) => update({ handOffCaps: { ...caps, harness: Number(n) } })}
+            >
+              {harnessShown.map((n) => (
+                <DropdownMenuRadioItem key={n} value={String(n)}>
+                  {n} at once
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </Row>
+    </>
   )
 }
 

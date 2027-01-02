@@ -226,6 +226,38 @@ what matters.
   always does. The count is the reply's, not the request's: a Retry or a carry-on after sleep goes
   on in the same reply, and its earlier hand-offs still count.
 
+### A harness as a worker
+
+A worker can be Claude Code or Codex rather than a model on your keys (name it in `model`). Then
+the worker isn't our loop at all: it's a whole **harness**, a program with its own loop, tools and
+sandbox, that we start with the brief as its first message and read the last message of. To the
+parent it looks the same, a call with an answer; underneath it's a process that can run for
+minutes and edit files.
+
+- **Worktree isolation for parallel edits.** Two agents editing one folder at once step on each
+  other: one's test run sees the other's half-written file, and both may change the same line.
+  So a harness worker that edits gets a **copy of the folder of its own**, a git worktree on a
+  branch of its own, made from where the parent is (what wasn't committed yet is committed on the
+  copy first). It works there, and its answer says where its commits are and how to bring them in
+  (`git cherry-pick`); a copy it didn't change is removed, and the rest go once the parent is
+  done, their branches staying with the commits. The parent, or you, decides what to
+  merge. That's how T3 Code and Codex's cloud tasks run agents side by side, and why at most 2 of
+  a reply's 4 workers may be harnesses: each is a process and a worktree.
+- **Keeping a turn open versus being woken.** A model has no clock, so something outside it has
+  to bring a late answer back. There are two ways. The parent can **keep its turn open**: its tool
+  call waits for the answer, as a keys parent's hand_off does. Or it can **end its turn and be
+  woken**: the harness (here, pockagent) holds on to the reply and starts the next turn when the
+  answer arrives. A parent on Claude Code or Codex can't keep a tool call waiting for minutes
+  (Claude Code's calls to our tools time out), so its hand_off answers at once that the worker
+  started, the harness's turn ends, and pockagent keeps the *reply* open, Waiting, with nothing on
+  the network. When the worker answers, pockagent runs the reply's next turn in the same session,
+  with the answer as a message from pockagent. The model sees the answer arrive as if someone told
+  it, because someone did. If the reply ends first (you stop it), each worker's row keeps what it
+  came to, and the next message tells the session; a new session reads it from the rows. start_chat's `tellMeWhenDone` is the same idea across chats, for work
+  the reply doesn't need.
+- **Still one level deep.** A harness worker has Claude Code's own subagents and Codex's turned
+  off, and no hand_off, so the tree doesn't grow under it.
+
 ## Why we wrote it ourselves
 
 The AI SDK can run this loop for you with `stopWhen`. We wrote it out because it's the part worth

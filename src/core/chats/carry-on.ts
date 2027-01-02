@@ -185,9 +185,10 @@ export function readOutsideBy(messages: Message[], ours: (name: string) => Tool 
       m.parts.some((p) => {
         if (p.type !== 'tool' || p.state !== 'done') return false
         if (p.provider) return true
-        if (p.harness) return harnessReadsOutside(p.toolName, p.input)
-        // A worker's answer, when the worker read some (its own calls are in the reply too).
+        // A worker's answer, when the worker read some (its own calls are in the reply too), in a
+        // harness's reply as in any other.
         if (p.toolName === HAND_OFF_TOOL) return !!p.subagent?.outside
+        if (p.harness) return harnessReadsOutside(p.toolName, p.input)
         const tool = ours(p.toolName)
         if (tool) return typeof tool.readsOutside === 'function' ? tool.readsOutside(p.input) : !!tool.readsOutside
         if (p.toolName === USE_WORKTREE_TOOL) return typeof input(p.input).pr === 'number'

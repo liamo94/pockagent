@@ -1175,7 +1175,8 @@ that.
   - **Step 0 came first:** waiting on a chat it started, before the subagent tool. It's built
     (start_chat's `tellMeWhenDone`, HISTORY.md), and so are step 1, Claude Code's subagents folded
     under their call, and step 2, `hand_off` on models on keys, so the steps below are numbered
-    again from 2.
+    again from 2. Step 2's first half, `hand_off` to and from Claude Code and Codex, is built too
+    (HISTORY.md).
   - **A worker is a real chat, hidden** from the list and search and deleted with its parent, as
     T3 Code and Codex make each worker a thread with a parent. It reuses the runner, the cards,
     the worktree, Undo and usage, you can open one to see what it did, and Running's tree comes
@@ -1192,10 +1193,11 @@ that.
     by most accounts and 200 a session, refusing past the cap; its workflows 16 at once, the rest
     waiting; T3 Code shows no cap; Cursor 8 cloud agents on Pro.
   - **Codex's own subagents stay on** in chats at work until step 3 shows them.
-- **2. `hand_off` to Claude Code or Codex** (one or two pull requests). For work in the chat's
-  folder, each worker that edits in a worktree of its own, so two never change the same files.
-  A long one keeps the reply open (above). With it, a Running page in ⌘K: the same list as the
-  right panel's Running tab (below), before the panel exists.
+- **2. A Running page in ⌘K** (one pull request; the rest of step 2, `hand_off` to Claude Code or
+  Codex, is built): the same list as the right panel's Running tab (below), before the panel
+  exists. Each worker with its model, state, time, cost and Stop, then other running replies,
+  background commands and waits. Setting up a worker's copy (`node_modules`) and merging its
+  commits for you are later.
 - **3. Codex's subagents shown and kept alive** (one or two pull requests). Codex's model starts
   its own (`spawnAgent`, then `wait`), each a thread with `parentThreadId`, and pockagent shows
   only their tool calls: the `collabAgentToolCall` and `subAgentActivity` items, their nicknames

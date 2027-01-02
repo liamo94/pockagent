@@ -826,6 +826,11 @@ export interface HarnessSession {
   provider?: string
   /** Files you put back with Undo since (9.16): the next message tells it, so it reads them again. */
   undone?: string[]
+  /**
+   * What its workers (hand_off) came to after its reply ended (stopped, say), which the session
+   * never heard: the next message that carries it on tells it.
+   */
+  unheard?: string
   /** What the session has cost so far at API prices: Claude Code reports a running total. */
   spent?: number
   /**

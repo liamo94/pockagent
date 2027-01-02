@@ -8,6 +8,26 @@ we did about it; this says what it shows about models. The ideas themselves are 
 Add an entry with each task that taught something: a few lines on what happened, what it shows,
 and where to read more. Leave it out when a task only taught us about our own code.
 
+## 2027-01-02: a harness as a worker, and who keeps the turn open
+
+- **A harness is a worker with its own loop.** Handing work to Claude Code or Codex isn't one more
+  model call: it's a program that plans, calls its own tools, edits files and runs commands, for
+  minutes. From outside it still looks like a call with an answer, which is why the same hand_off
+  tool can start one.
+- **Parallel agents need separate copies of the files.** Two agents in one folder see each other's
+  half-written files and edit the same lines. A git worktree per worker gives each a branch and a
+  folder of its own for the price of a checkout (0.13–0.25 s for this repo), and the merge becomes
+  a choice someone makes afterwards rather than a collision while they work.
+- **A tool call can't always wait.** An MCP call into an app has a timeout, and a reply that waits
+  minutes inside one call looks stuck. So the call answers "started" at once, the model's turn
+  ends, and the app keeps the reply open and starts the next turn when the answer comes, in the
+  same session: the model is told, in a message, what came back. That's being woken rather than
+  waiting, and only the thing outside the model (the harness, here pockagent) can do it.
+- **Limits have to follow the work down.** A worker gets a mode no wider than its parent's, no
+  subagents of its own and its parent's spending limit, or splitting work would be a way round
+  every rule.
+  Read more: [agent loop](concepts/agent-loop.md).
+
 ## 2027-01-02: fan-out is the model's choice, the cap is the tool's (hand_off)
 
 - **A model can ask for several tools in one step.** Providers call it parallel tool use: one reply

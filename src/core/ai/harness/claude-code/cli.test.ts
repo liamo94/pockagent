@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import {
+  CallIds,
   bypassOff,
   claudeEditsGo,
   claudeEnv,
@@ -255,5 +256,32 @@ describe('sessionOptions', () => {
       resume: 's1',
       forkSession: true,
     })
+  })
+})
+
+describe('CallIds', () => {
+  it('gives each of our calls the ID its hook noted, telling calls at once apart by their input', async () => {
+    const ids = new CallIds()
+    ids.note('hand_off', { task: 'A' }, 'toolu_a')
+    ids.note('hand_off', { task: 'B' }, 'toolu_b')
+    expect(await ids.take('hand_off', { task: 'B' })).toBe('toolu_b')
+    expect(await ids.take('hand_off', { task: 'A' })).toBe('toolu_a')
+  })
+
+  it('waits a moment for a hook that comes after, and goes without one that never does', async () => {
+    const ids = new CallIds()
+    const later = ids.take('hand_off', { task: 'A' })
+    ids.note('hand_off', { task: 'A' }, 'toolu_a')
+    expect(await later).toBe('toolu_a')
+    expect(await ids.take('hand_off', { task: 'C' }, 10)).toBeUndefined()
+  })
+
+  it('matches an input whatever order its keys came in, and forgets one its request named', async () => {
+    const ids = new CallIds()
+    ids.note('hand_off', { task: 'A', model: 'Codex' }, 'toolu_a')
+    ids.note('hand_off', { task: 'B' }, 'toolu_b')
+    expect(await ids.take('hand_off', { model: 'Codex', task: 'A' })).toBe('toolu_a')
+    ids.drop('hand_off', 'toolu_b')
+    expect(await ids.take('hand_off', { task: 'B' }, 10)).toBeUndefined()
   })
 })

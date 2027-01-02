@@ -1,6 +1,7 @@
 import { relative, isAbsolute } from 'node:path'
 import { describeChatTool, FIND_CHATS_TOOL, READ_CHAT_TOOL } from '@shared/chat-tools'
 import { describeSecretRequest, REQUEST_SECRET_TOOL } from '@shared/secret-request'
+import { HAND_OFF_TOOL } from '@shared/hand-offs'
 
 /**
  * Claude Code's own tools (9.12), as pockagent shows and allows them. Claude Code runs them; this
@@ -56,6 +57,9 @@ export function describeClaudeTool(name: string, input: Input, folder: string): 
     case 'Task':
     case 'Agent':
       return `Hand off: ${oneLine(str(input.description), 60)}`
+    // Ours (hand_off), as its row reads in a chat on your keys.
+    case HAND_OFF_TOOL:
+      return `Hand off: ${oneLine(str(input.task), 60) || 'a task'}`
     case 'TodoWrite':
       return 'Update its to-do list'
     case 'AskUserQuestion': {

@@ -105,7 +105,8 @@ export class WorktreeTidy {
     const chats = await this.deps.listChats()
     const now = this.now()
     for (const chat of chats) {
-      if (!chat.archivedAt || now - chat.archivedAt < UNDO_GRACE_MS) continue
+      const doneAt = doneWhen(chat, chats)
+      if (!doneAt || now - doneAt < UNDO_GRACE_MS) continue
       if (!chat.worktree || chat.worktree === 'new') continue
       if (chat.worktree.removedAt) await this.tidyBranch(chat).catch(() => {})
       else await this.tidy(chat, chats).catch(() => {})
@@ -125,7 +126,7 @@ export class WorktreeTidy {
     const look = await lookOf(tree)
     const last = this.keptLook.get(tree.top)
     if (tree.kept?.length && last?.look === look && this.now() - last.at < KEPT_AGAIN_MS) return 'kept'
-    const answer = await this.judge(tree)
+    const answer = keepBranchOnly(chat, await this.judge(tree))
     if (!answer.removable) {
       if (!sameKept(tree.kept, answer.kept)) await this.save(chat.id, tree, (now) => ({ ...now, kept: answer.kept }))
       this.keptLook.set(tree.top, { look, at: this.now() })
@@ -136,7 +137,8 @@ export class WorktreeTidy {
       // Asking GitHub took seconds: brought back from Done, replying, or linked to since, it stays.
       const [now, all] = [await this.deps.getChat(chat.id), await this.deps.listChats()]
       const still = now?.worktree
-      if (!now?.archivedAt || !still || still === 'new' || still.removedAt || still.top !== tree.top) return 'waiting'
+      if (!doneWhen(now, all) || !still || still === 'new' || still.removedAt || still.top !== tree.top)
+        return 'waiting'
       if (this.deps.busy(chat.id) || chatUsing(tree.top, all, chat.id) || this.merging(tree.top)) return 'waiting'
       const { branchDeleted } = await removeJudged(tree, answer)
       await this.deps.saveWorktree(chat.id, {
@@ -164,7 +166,8 @@ export class WorktreeTidy {
       // Asking GitHub took seconds: brought back from Done, or its worktree made again, it's left.
       const now = await this.deps.getChat(chat.id)
       const still = now?.worktree
-      if (!now?.archivedAt || !still || still === 'new' || !still.removedAt || still.top !== tree.top) return false
+      if (!doneWhen(now, await this.deps.listChats()) || !still || still === 'new' || !still.removedAt) return false
+      if (still.top !== tree.top) return false
       if (still.branchDeleted || still.branchKept) return false
       const { branchDeleted } =
         answer.gone && answer.branchDeletable ? await removeJudged(tree, answer) : { branchDeleted: false }
@@ -182,7 +185,7 @@ export class WorktreeTidy {
   async removeKept(chatId: string): Promise<void> {
     const chat = await this.deps.getChat(chatId)
     const tree = chat?.worktree
-    if (!chat?.archivedAt || !tree || tree === 'new' || tree.removedAt) return
+    if (!doneWhen(chat, await this.deps.listChats()) || !tree || tree === 'new' || tree.removedAt) return
     await this.deps.worktrees.whileRemoving(tree.top, async () => {
       if (this.deps.replying(chatId)) throw new Error('It’s replying there now. Stop it first.')
       const merging = this.merging(tree.top)
@@ -287,4 +290,26 @@ async function lookOf(tree: ChatWorktree): Promise<string> {
   const index = dir ? ((await lstat(join(dir, 'index')).catch(() => null))?.mtimeMs ?? 0) : 0
   const top = (await lstat(tree.top).catch(() => null))?.mtimeMs ?? 0
   return JSON.stringify([head, refs, index, top, tree.pr?.state, tree.pr?.merged, tree.pr?.head])
+}
+
+/**
+ * A worker's copy (hand_off) kept only for its commits goes anyway, its branch staying: its answer
+ * named the branch for the parent to bring them in, whose `git cherry-pick` makes new commits, so
+ * git would keep every copy that changed anything for good. Nothing is lost: the commits stay on
+ * the branch. Only while the copy is on its branch's tip: commits on a detached HEAD would go.
+ */
+function keepBranchOnly(chat: Chat, answer: Settled): Settled {
+  if (!chat.handOff || answer.removable || !answer.kept.every((k) => k.kind === 'commits')) return answer
+  if (!answer.at.head || answer.at.head !== answer.at.branch) return answer
+  return { ...answer, removable: true, branchDeletable: false, kept: [] }
+}
+
+/**
+ * When `chat` was marked done, or null. A worker (hand_off) is never marked done itself: it's done
+ * when its parent is, and its copy goes then.
+ */
+function doneWhen(chat: Chat | null | undefined, chats: Chat[]): number | null {
+  if (!chat) return null
+  if (!chat.handOff) return chat.archivedAt
+  return chats.find((c) => c.id === chat.startedFrom)?.archivedAt ?? null
 }

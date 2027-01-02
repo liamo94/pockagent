@@ -280,10 +280,14 @@ export const settingsSchema = z
      * the cheap one beside the chat's model (pickSmallModel), as titles use.
      */
     handOffModel: modelRef.nullable().default(null).catch(null),
-    /** How many workers may run (shared/hand-offs.ts): at once in a reply, in a reply, across the app. */
+    /**
+     * How many workers may run (shared/hand-offs.ts): at once in a reply, of those on Claude Code or
+     * Codex, in a reply, across the app. `harness` came later: saved caps without it get 2.
+     */
     handOffCaps: z
       .object({
         atOnce: z.number().int().min(1).max(20),
+        harness: z.number().int().min(1).max(20).default(HAND_OFF_CAPS.harness).catch(HAND_OFF_CAPS.harness),
         perReply: z.number().int().min(1).max(200),
         app: z.number().int().min(1).max(50),
       })
